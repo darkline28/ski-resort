@@ -20,6 +20,7 @@ type BookingRepository interface {
 	GetMyLessonBookings(ctx context.Context, userID int, status *string) ([]LessonBookingDetail, error)
 	GetLessonBookingByID(ctx context.Context, bookingID int) (LessonBookingDetail, error)
 	CancelLessonBooking(ctx context.Context, bookingID, userID int) (LessonBookingDetail, error)
+	HasUserBookingConflict(ctx context.Context, userID int, startsAt, endsAt time.Time) (bool, error)
 }
 
 type Service struct {
@@ -39,6 +40,7 @@ var (
 	ErrInstructorNotProvide      = errors.New("instructor does not provide this service")
 	ErrInstructorNotAvailable    = errors.New("instructor is not available")
 	ErrBookingConflict           = errors.New("booking time conflict")
+	ErrUserBookingConflict       = errors.New("user already has a booking at this time")
 )
 
 func (s *Service) CreateLessonBooking(ctx context.Context, userID, instructorID, serviceID int, startsAt time.Time) (LessonBooking, error) {
@@ -104,6 +106,20 @@ func (s *Service) CreateLessonBooking(ctx context.Context, userID, instructorID,
 		return LessonBooking{}, ErrBookingConflict
 	}
 
+	// Проверяем пересечение занятий клиента
+	hasUserConflict, err := s.repo.HasUserBookingConflict(
+		ctx, userID, startsAt, endsAt,
+	)
+	if err != nil {
+		return LessonBooking{}, fmt.Errorf(
+			"check user booking conflict: %w", err,
+		)
+	}
+
+	if hasUserConflict {
+		return LessonBooking{}, ErrUserBookingConflict
+	}
+
 	// Формируем данные для бронирования
 	params := CreateLessonBookingParams{
 		UserID:       userID,
@@ -120,7 +136,13 @@ func (s *Service) CreateLessonBooking(ctx context.Context, userID, instructorID,
 		var pgErr *pgconn.PgError
 
 		if errors.As(err, &pgErr) && pgErr.Code == "23P01" {
-			return LessonBooking{}, ErrBookingConflict
+			switch pgErr.ConstraintName {
+			case "lesson_user_no_overlap":
+				return LessonBooking{}, ErrUserBookingConflict
+
+			case "lesson_no_overlap":
+				return LessonBooking{}, ErrBookingConflict
+			}
 		}
 
 		return LessonBooking{}, fmt.Errorf("create lesson booking: %w", err)

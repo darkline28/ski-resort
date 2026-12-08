@@ -75,6 +75,12 @@ func (h *Handler) CreateLessonBooking(ctx context.Context, request api.CreateLes
 				Message: "Выбранное время недоступно",
 			}, nil
 
+		case errors.Is(err, ErrUserBookingConflict):
+			return api.CreateLessonBooking409JSONResponse{
+				Error:   "booking_conflict",
+				Message: "У вас уже есть занятие на выбранное время",
+			}, nil
+
 		default:
 			slog.ErrorContext(ctx,
 				"failed to create lesson booking",

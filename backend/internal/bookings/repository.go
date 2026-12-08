@@ -135,6 +135,28 @@ func (r *PostgresRepository) HasBookingConflict(ctx context.Context, instructorI
 	return ok, nil
 }
 
+func (r *PostgresRepository) HasUserBookingConflict(ctx context.Context, userID int, startsAt, endsAt time.Time) (bool, error) {
+	query := `SELECT EXISTS (
+        SELECT 1
+        FROM lesson_bookings
+        WHERE user_id = $1
+            AND starts_at < $3
+            AND ends_at > $2
+            AND status IN ('confirmed', 'completed', 'no_show')
+    )`
+
+	var ok bool
+
+	err := r.pool.QueryRow(
+		ctx, query, userID, startsAt, endsAt,
+	).Scan(&ok)
+	if err != nil {
+		return false, err
+	}
+
+	return ok, nil
+}
+
 func (r *PostgresRepository) GetMyLessonBookings(ctx context.Context, userID int, status *string) ([]LessonBookingDetail, error) {
 	query := `SELECT lb.id, lb.user_id, lb.instructor_id, u.name, lb.service_id, s.name, lb.starts_at, lb.ends_at, lb.status, lb.total_price, lb.created_at
 		FROM lesson_bookings lb
