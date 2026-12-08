@@ -226,6 +226,9 @@ type AdminCreateEquipmentRequest struct {
 	ImageUrl     *string `json:"image_url,omitempty"`
 	Name         string  `json:"name"`
 	PricePerHour int     `json:"price_per_hour"`
+
+	// SportType ski, snowboard или universal
+	SportType *string `json:"sport_type,omitempty"`
 }
 
 // AdminCreateEquipmentSetRequest defines model for AdminCreateEquipmentSetRequest.
@@ -286,6 +289,7 @@ type AdminEquipment struct {
 	ImageUrl     *string `json:"image_url"`
 	Name         string  `json:"name"`
 	PricePerHour int     `json:"price_per_hour"`
+	SportType    string  `json:"sport_type"`
 }
 
 // AdminEquipmentRental defines model for AdminEquipmentRental.
@@ -413,6 +417,9 @@ type AdminUpdateEquipmentRequest struct {
 	ImageUrl     *string `json:"image_url,omitempty"`
 	Name         *string `json:"name,omitempty"`
 	PricePerHour *int    `json:"price_per_hour,omitempty"`
+
+	// SportType ski, snowboard или universal
+	SportType *string `json:"sport_type,omitempty"`
 }
 
 // AdminUpdateEquipmentSetRequest defines model for AdminUpdateEquipmentSetRequest.

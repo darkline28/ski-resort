@@ -49,6 +49,8 @@ type AdminRepository interface {
 	UpdateEquipmentBookingStatus(ctx context.Context, id int, status string) (*AdminEquipmentRental, error)
 
 	// Equipment
+	GetEquipmentByID(ctx context.Context, id int) (*Equipment, error)
+	GetEquipmentCategoryCode(ctx context.Context, id int) (string, error)
 	CreateEquipment(ctx context.Context, params CreateEquipmentParams) (*Equipment, error)
 	UpdateEquipment(ctx context.Context, id int, params UpdateEquipmentParams) (*Equipment, error)
 	DeleteEquipment(ctx context.Context, id int) error
@@ -377,6 +379,15 @@ func (s *Service) CreateEquipment(ctx context.Context, params CreateEquipmentPar
 		return nil, ErrInvalidInput
 	}
 
+	categoryCode, err := s.repo.GetEquipmentCategoryCode(ctx, params.CategoryID)
+	if err != nil {
+		return nil, err
+	}
+	sportType, err := resolveEquipmentSportType(categoryCode, params.Name, params.SportType)
+	if err != nil {
+		return nil, err
+	}
+	params.SportType = &sportType
 	return s.repo.CreateEquipment(ctx, params)
 }
 
@@ -385,7 +396,7 @@ func (s *Service) UpdateEquipment(ctx context.Context, id int, params UpdateEqui
 		return nil, ErrInvalidInput
 	}
 
-	if params.CategoryID == nil && params.Name == nil && params.Description == nil && params.ImageURL == nil && params.PricePerHour == nil {
+	if params.CategoryID == nil && params.Name == nil && params.Description == nil && params.ImageURL == nil && params.PricePerHour == nil && params.SportType == nil {
 		return nil, ErrInvalidInput
 	}
 
@@ -405,6 +416,30 @@ func (s *Service) UpdateEquipment(ctx context.Context, id int, params UpdateEqui
 		return nil, ErrInvalidInput
 	}
 
+	current, err := s.repo.GetEquipmentByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	categoryID, name := current.CategoryID, current.Name
+	requestedSportType := params.SportType
+	if params.CategoryID != nil {
+		categoryID = *params.CategoryID
+	}
+	if params.Name != nil {
+		name = *params.Name
+	}
+	if requestedSportType == nil && categoryID == current.CategoryID {
+		requestedSportType = &current.SportType
+	}
+	categoryCode, err := s.repo.GetEquipmentCategoryCode(ctx, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	sportType, err := resolveEquipmentSportType(categoryCode, name, requestedSportType)
+	if err != nil {
+		return nil, err
+	}
+	params.SportType = &sportType
 	return s.repo.UpdateEquipment(ctx, id, params)
 }
 

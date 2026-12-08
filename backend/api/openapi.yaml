@@ -2807,6 +2807,7 @@ components:
         - description
         - image_url
         - price_per_hour
+        - sport_type
       properties:
         id: { type: integer }
         category_id: { type: integer }
@@ -2814,6 +2815,7 @@ components:
         description: { type: string, nullable: true }
         image_url: { type: string, nullable: true }
         price_per_hour: { type: integer }
+        sport_type: { type: string }
 
     AdminCreateEquipmentRequest:
       type: object
@@ -2824,6 +2826,9 @@ components:
         description: { type: string, nullable: true }
         image_url: { type: string, nullable: true }
         price_per_hour: { type: integer, minimum: 0 }
+        sport_type:
+          type: string
+          description: "ski, snowboard или universal"
 
     AdminUpdateEquipmentRequest:
       type: object
@@ -2834,6 +2839,9 @@ components:
         description: { type: string, nullable: true }
         image_url: { type: string, nullable: true }
         price_per_hour: { type: integer, minimum: 0 }
+        sport_type:
+          type: string
+          description: "ski, snowboard или universal"
 
     AdminEquipmentUnit:
       type: object

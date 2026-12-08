@@ -169,6 +169,7 @@ type Equipment struct {
 	Description  *string
 	ImageURL     *string
 	PricePerHour int
+	SportType    string
 }
 
 type CreateEquipmentParams struct {
@@ -177,6 +178,7 @@ type CreateEquipmentParams struct {
 	Description  *string
 	ImageURL     *string
 	PricePerHour int
+	SportType    *string
 }
 
 type UpdateEquipmentParams struct {
@@ -185,6 +187,7 @@ type UpdateEquipmentParams struct {
 	Description  *string
 	ImageURL     *string
 	PricePerHour *int
+	SportType    *string
 }
 
 // Equipment units

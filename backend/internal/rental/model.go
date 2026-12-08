@@ -64,6 +64,7 @@ type EquipmentSetInfo struct {
 	ID           int
 	PricePerHour int
 	IsActive     bool
+	SportType    string
 }
 
 type EquipmentSetItem struct {

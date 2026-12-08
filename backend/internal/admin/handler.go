@@ -129,6 +129,7 @@ func toAPIEquipment(e *Equipment) api.AdminEquipment {
 		Description:  e.Description,
 		ImageUrl:     e.ImageURL,
 		PricePerHour: e.PricePerHour,
+		SportType:    e.SportType,
 	}
 }
 
@@ -771,13 +772,13 @@ func (h *Handler) CreateAdminEquipment(ctx context.Context, request api.CreateAd
 	if request.Body == nil {
 		return api.CreateAdminEquipment400JSONResponse{AdminBadRequestJSONResponse: api.AdminBadRequestJSONResponse{Error: "invalid_input", Message: "Отсутствует тело запроса"}}, nil
 	}
-
 	equipment, err := h.service.CreateEquipment(ctx, CreateEquipmentParams{
 		CategoryID:   request.Body.CategoryId,
 		Name:         request.Body.Name,
 		Description:  request.Body.Description,
 		ImageURL:     request.Body.ImageUrl,
 		PricePerHour: request.Body.PricePerHour,
+		SportType:    request.Body.SportType,
 	})
 	if err != nil {
 		switch {
@@ -808,6 +809,7 @@ func (h *Handler) UpdateAdminEquipment(ctx context.Context, request api.UpdateAd
 		Description:  request.Body.Description,
 		ImageURL:     request.Body.ImageUrl,
 		PricePerHour: request.Body.PricePerHour,
+		SportType:    request.Body.SportType,
 	})
 	if err != nil {
 		switch {

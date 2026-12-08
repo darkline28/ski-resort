@@ -38,7 +38,7 @@ var (
 
 // Выбираем свободные экземпляры и блокируем их до конца транзакции.
 func (r *PostgresRepository) getAvailableUnits(ctx context.Context, tx pgx.Tx, equipmentID, categoryID *int,
-	size string, quantity int, startsAt, endsAt time.Time, excludedIDs []int) ([]rentalUnit, error) {
+	size string, quantity int, startsAt, endsAt time.Time, excludedIDs []int, sportType *string) ([]rentalUnit, error) {
 	query := `
 		SELECT
 			eu.id,
@@ -51,6 +51,7 @@ func (r *PostgresRepository) getAvailableUnits(ctx context.Context, tx pgx.Tx, e
 		WHERE eu.status = 'available'
 		  AND ($1::int IS NULL OR eu.equipment_id = $1)
 		  AND ($2::int IS NULL OR e.category_id = $2)
+		  AND ($8::text IS NULL OR e.sport_type IN ($8, 'universal'))
 		  AND eu.size = $3
 		  AND NOT (eu.id = ANY($4::int[]))
 		  AND NOT EXISTS (
@@ -69,7 +70,7 @@ func (r *PostgresRepository) getAvailableUnits(ctx context.Context, tx pgx.Tx, e
 
 	rows, err := tx.Query(ctx, query,
 		equipmentID, categoryID, size, excludedIDs,
-		startsAt, endsAt, quantity,
+		startsAt, endsAt, quantity, sportType,
 	)
 	if err != nil {
 		return nil, err
@@ -226,7 +227,7 @@ func (r *PostgresRepository) CreateEquipmentBooking(ctx context.Context, userID 
 		}
 
 		units, err := r.getAvailableUnits(ctx, tx, &item.EquipmentID, nil, item.Size, item.Quantity,
-			params.StartsAt, params.EndsAt, allocatedIDs)
+			params.StartsAt, params.EndsAt, allocatedIDs, nil)
 		if err != nil {
 			return EquipmentRental{}, err
 		}
@@ -257,9 +258,12 @@ func (r *PostgresRepository) CreateEquipmentBooking(ctx context.Context, userID 
 		var set EquipmentSetInfo
 
 		err := tx.QueryRow(ctx, `
-			SELECT id, price_per_hour, is_active
-			FROM equipment_sets
-			WHERE id = $1`, item.EquipmentSetID).Scan(&set.ID, &set.PricePerHour, &set.IsActive)
+    	SELECT id, price_per_hour, is_active, sport_type
+    	FROM equipment_sets
+    	WHERE id = $1`, item.EquipmentSetID).Scan(
+			&set.ID, &set.PricePerHour, &set.IsActive,
+			&set.SportType,
+		)
 		if err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return EquipmentRental{}, ErrEquipmentSetNotFound
@@ -350,6 +354,7 @@ func (r *PostgresRepository) CreateEquipmentBooking(ctx context.Context, userID 
 					setItem.Quantity,
 					params.StartsAt, params.EndsAt,
 					allocatedIDs,
+					&set.SportType,
 				)
 				if err != nil {
 					return EquipmentRental{}, err
