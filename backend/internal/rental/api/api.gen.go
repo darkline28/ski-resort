@@ -116,7 +116,9 @@ type EquipmentRental struct {
 	CreatedAt  time.Time             `json:"created_at"`
 	EndsAt     time.Time             `json:"ends_at"`
 	Id         int                   `json:"id"`
+	IssuedAt   *time.Time            `json:"issued_at,omitempty"`
 	Items      []EquipmentRentalItem `json:"items"`
+	ReturnedAt *time.Time            `json:"returned_at,omitempty"`
 	Sets       []EquipmentRentalSet  `json:"sets"`
 	StartsAt   time.Time             `json:"starts_at"`
 	Status     EquipmentRentalStatus `json:"status"`
@@ -150,6 +152,9 @@ type Error struct {
 	Error   string `json:"error"`
 	Message string `json:"message"`
 }
+
+// AdminId defines model for AdminId.
+type AdminId = int
 
 // GetMyEquipmentBookingsParams defines parameters for GetMyEquipmentBookings.
 type GetMyEquipmentBookingsParams struct {

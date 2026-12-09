@@ -2529,6 +2529,14 @@ components:
         ends_at:
           type: string
           format: date-time
+        issued_at:
+          type: string
+          format: date-time
+          nullable: true
+        returned_at:
+          type: string
+          format: date-time
+          nullable: true
         status:
           type: string
           enum:
@@ -2785,6 +2793,8 @@ components:
         client_name: { type: string }
         starts_at: { type: string, format: date-time }
         ends_at: { type: string, format: date-time }
+        issued_at: { type: string, format: date-time, nullable: true }
+        returned_at: { type: string, format: date-time, nullable: true }
         status:
           $ref: '#/components/schemas/AdminRentalStatus'
         total_price: { type: integer }

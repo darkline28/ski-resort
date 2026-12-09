@@ -298,7 +298,9 @@ type AdminEquipmentRental struct {
 	CreatedAt  time.Time              `json:"created_at"`
 	EndsAt     time.Time              `json:"ends_at"`
 	Id         int                    `json:"id"`
+	IssuedAt   *time.Time             `json:"issued_at,omitempty"`
 	Items      []AdminRentalItem      `json:"items"`
+	ReturnedAt *time.Time             `json:"returned_at,omitempty"`
 	Sets       []AdminBookedRentalSet `json:"sets"`
 	StartsAt   time.Time              `json:"starts_at"`
 	Status     AdminRentalStatus      `json:"status"`

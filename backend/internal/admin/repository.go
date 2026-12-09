@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -662,6 +663,7 @@ func (r *PostgresRepository) UpdateOwnLessonBookingStatus(ctx context.Context, u
 func (r *PostgresRepository) GetEquipmentBookingByID(ctx context.Context, id int) (*AdminEquipmentRental, error) {
 	query := `
 		SELECT eb.id, eb.user_id, u.name, eb.starts_at, eb.ends_at,
+		       eb.issued_at, eb.returned_at,
 		       eb.status, eb.total_price, eb.created_at
 		FROM equipment_bookings eb
 		JOIN users u ON u.id = eb.user_id
@@ -669,7 +671,7 @@ func (r *PostgresRepository) GetEquipmentBookingByID(ctx context.Context, id int
 	`
 
 	var booking AdminEquipmentRental
-	err := r.pool.QueryRow(ctx, query, id).Scan(&booking.ID, &booking.UserID, &booking.ClientName, &booking.StartsAt, &booking.EndsAt, &booking.Status, &booking.TotalPrice, &booking.CreatedAt)
+	err := r.pool.QueryRow(ctx, query, id).Scan(&booking.ID, &booking.UserID, &booking.ClientName, &booking.StartsAt, &booking.EndsAt, &booking.IssuedAt, &booking.ReturnedAt, &booking.Status, &booking.TotalPrice, &booking.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -786,38 +788,116 @@ func (r *PostgresRepository) GetEquipmentBookings(ctx context.Context, filter Eq
 	return bookings, nil
 }
 
-func (r *PostgresRepository) UpdateEquipmentBookingStatus(ctx context.Context, id int, status string) (*AdminEquipmentRental, error) {
-	query := `
-		UPDATE equipment_bookings
-		SET status = $2
-		WHERE id = $1
-		  AND (
-			  (status = 'pending' AND $2 IN ('confirmed', 'cancelled'))
-			  OR (status = 'confirmed' AND $2 = 'issued')
-			  OR (status = 'confirmed' AND $2 = 'cancelled' AND starts_at > NOW())
-			  OR (status = 'issued' AND $2 = 'returned')
-		  )
-		RETURNING id
-	`
+func validRentalTransition(current, next string, startsAt, endsAt, now time.Time) bool {
+	switch current {
+	case "pending":
+		return (next == "confirmed" && now.Before(endsAt)) || next == "cancelled"
+	case "confirmed":
+		return (next == "issued" && !now.Before(startsAt) && now.Before(endsAt)) ||
+			(next == "cancelled" && now.Before(startsAt))
+	case "issued":
+		return next == "returned"
+	}
+	return false
+}
 
-	var updatedID int
-	err := r.pool.QueryRow(ctx, query, id, status).Scan(&updatedID)
+func (r *PostgresRepository) UpdateEquipmentBookingStatus(ctx context.Context, id int, status string) (*AdminEquipmentRental, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
+	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(82416310)`); err != nil {
+		return nil, err
+	}
+
+	var current string
+	var startsAt, endsAt, now time.Time
+
+	err = tx.QueryRow(ctx, `
+		SELECT status, starts_at, ends_at, clock_timestamp()
+		FROM equipment_bookings
+		WHERE id = $1
+		FOR UPDATE
+	`, id).Scan(&current, &startsAt, &endsAt, &now)
+
 	if errors.Is(err, pgx.ErrNoRows) {
-		var exists bool
-		checkErr := r.pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM equipment_bookings WHERE id = $1)", id).Scan(&exists)
-		if checkErr != nil {
-			return nil, fmt.Errorf("check equipment booking: %w", checkErr)
-		}
-		if exists {
-			return nil, ErrInvalidTransition
-		}
 		return nil, ErrNotFound
 	}
 	if err != nil {
-		return nil, fmt.Errorf("update equipment booking status: %w", dbError(err))
+		return nil, err
 	}
 
-	return r.GetEquipmentBookingByID(ctx, updatedID)
+	if !validRentalTransition(current, status, startsAt, endsAt, now) {
+		return nil, ErrInvalidTransition
+	}
+
+	if status == "issued" || status == "confirmed" {
+		var conflict bool
+
+		err = tx.QueryRow(ctx, `
+			SELECT NOT EXISTS (
+				SELECT 1
+				FROM equipment_booking_items
+				WHERE booking_id = $1
+			)
+			OR EXISTS (
+				SELECT 1
+				FROM equipment_booking_items own
+				JOIN equipment_units eu ON eu.id = own.equipment_unit_id
+				WHERE own.booking_id = $1
+				  AND (
+					eu.status <> 'available'
+					OR EXISTS (
+						SELECT 1
+						FROM equipment_booking_items other
+						JOIN equipment_bookings eb ON eb.id = other.booking_id
+						WHERE other.equipment_unit_id = own.equipment_unit_id
+						  AND eb.id <> $1
+						  AND (
+							($4 = 'issued' AND eb.status = 'issued')
+							OR (
+								eb.status IN ('pending', 'confirmed', 'issued')
+								AND eb.starts_at < $3
+								AND eb.ends_at > $2
+							)
+						  )
+					)
+				  )
+			)
+		`, id, startsAt, endsAt, status).Scan(&conflict)
+
+		if err != nil {
+			return nil, err
+		}
+		if conflict {
+			return nil, ErrConflict
+		}
+	}
+
+	_, err = tx.Exec(ctx, `
+	UPDATE equipment_bookings
+	SET status = $2::text,
+		issued_at = CASE
+			WHEN $2::text = 'issued' THEN $3::timestamptz
+			ELSE issued_at
+		END,
+		returned_at = CASE
+			WHEN $2::text = 'returned' THEN $3::timestamptz
+			ELSE returned_at
+		END
+	WHERE id = $1`, id, status, now)
+
+	if err != nil {
+		return nil, dbError(err)
+	}
+
+	if err = tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+
+	return r.GetEquipmentBookingByID(ctx, id)
 }
 
 // EQUIPMENT

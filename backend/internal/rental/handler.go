@@ -179,12 +179,13 @@ func (h *Handler) CreateEquipmentBooking(ctx context.Context, request api.Create
 			}, nil
 		}
 	}
-
 	response := api.CreateEquipmentBooking201JSONResponse{
 		Id:         booking.ID,
 		UserId:     booking.UserID,
 		StartsAt:   booking.StartsAt,
 		EndsAt:     booking.EndsAt,
+		IssuedAt:   booking.IssuedAt,
+		ReturnedAt: booking.ReturnedAt,
 		Status:     api.EquipmentRentalStatus(booking.Status),
 		TotalPrice: booking.TotalPrice,
 		CreatedAt:  booking.CreatedAt,
@@ -284,6 +285,8 @@ func (h *Handler) GetMyEquipmentBookings(ctx context.Context, request api.GetMyE
 			UserId:     booking.UserID,
 			StartsAt:   booking.StartsAt,
 			EndsAt:     booking.EndsAt,
+			IssuedAt:   booking.IssuedAt,
+			ReturnedAt: booking.ReturnedAt,
 			Status:     api.EquipmentRentalStatus(booking.Status),
 			TotalPrice: booking.TotalPrice,
 			CreatedAt:  booking.CreatedAt,
@@ -392,6 +395,8 @@ func (h *Handler) GetEquipmentBookingById(ctx context.Context, request api.GetEq
 		UserId:     booking.UserID,
 		StartsAt:   booking.StartsAt,
 		EndsAt:     booking.EndsAt,
+		IssuedAt:   booking.IssuedAt,
+		ReturnedAt: booking.ReturnedAt,
 		Status:     api.EquipmentRentalStatus(booking.Status),
 		TotalPrice: booking.TotalPrice,
 		CreatedAt:  booking.CreatedAt,
@@ -497,6 +502,8 @@ func (h *Handler) CancelEquipmentBooking(ctx context.Context, request api.Cancel
 		UserId:     booking.UserID,
 		StartsAt:   booking.StartsAt,
 		EndsAt:     booking.EndsAt,
+		IssuedAt:   booking.IssuedAt,
+		ReturnedAt: booking.ReturnedAt,
 		Status:     api.EquipmentRentalStatus(booking.Status),
 		TotalPrice: booking.TotalPrice,
 		CreatedAt:  booking.CreatedAt,

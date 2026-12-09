@@ -53,6 +53,8 @@ type EquipmentRental struct {
 	UserID     int
 	StartsAt   time.Time
 	EndsAt     time.Time
+	IssuedAt   *time.Time
+	ReturnedAt *time.Time
 	Status     string
 	TotalPrice int
 	CreatedAt  time.Time

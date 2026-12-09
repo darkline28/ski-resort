@@ -409,14 +409,14 @@ func loadEquipmentRental(ctx context.Context, db rentalQuerier, bookingID int) (
 	query := `
 		SELECT
 			id, user_id, starts_at, ends_at,
+			issued_at, returned_at,
 			status, total_price, created_at
 		FROM equipment_bookings
 		WHERE id = $1`
-
 	var rental EquipmentRental
 
 	err := db.QueryRow(ctx, query, bookingID).Scan(&rental.ID, &rental.UserID, &rental.StartsAt,
-		&rental.EndsAt, &rental.Status, &rental.TotalPrice, &rental.CreatedAt)
+		&rental.EndsAt, &rental.IssuedAt, &rental.ReturnedAt, &rental.Status, &rental.TotalPrice, &rental.CreatedAt)
 	if err != nil {
 		return EquipmentRental{}, err
 	}

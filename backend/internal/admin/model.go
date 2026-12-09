@@ -153,6 +153,8 @@ type AdminEquipmentRental struct {
 	ClientName string
 	StartsAt   time.Time
 	EndsAt     time.Time
+	IssuedAt   *time.Time
+	ReturnedAt *time.Time
 	Status     string
 	TotalPrice int
 	CreatedAt  time.Time

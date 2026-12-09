@@ -113,6 +113,8 @@ func toAPIRental(b *AdminEquipmentRental) api.AdminEquipmentRental {
 		ClientName: b.ClientName,
 		StartsAt:   b.StartsAt,
 		EndsAt:     b.EndsAt,
+		IssuedAt:   b.IssuedAt,
+		ReturnedAt: b.ReturnedAt,
 		Status:     api.AdminRentalStatus(b.Status),
 		TotalPrice: b.TotalPrice,
 		CreatedAt:  b.CreatedAt,
