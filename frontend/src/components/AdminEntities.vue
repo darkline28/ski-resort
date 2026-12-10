@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { adminApi, catalogApi } from '@/api';
+import UnitEventLog from '@/components/UnitEventLog.vue';
 import EquipmentUnitHistory from '@/components/EquipmentUnitHistory.vue';
 
 type Field = { key: string; label: string; type?: string; required?: boolean; choices?: string[]; min?: number; createOnly?: boolean };
@@ -106,10 +107,16 @@ async function submit(){
       if (new Set(items.map(item=>item.category_id)).size !== items.length) throw new Error('Категории в комплекте должны различаться');
       body.items = items;
     }
+    if (resource.value === 'equipment/units' && id.value) { 
+      if (body.status === 'maintenance' || (baseline.value.status === 'maintenance' && body.status === 'available')) { 
+        throw new Error('Для изменения статуса используйте действие техобслуживания.'); 
+      } 
+    } 
     if(!Object.keys(body).length)throw new Error('Укажите хотя бы одно поле');
     if(body.starts_at && body.ends_at && Date.parse(String(body.starts_at))>=Date.parse(String(body.ends_at)))throw new Error('Конец должен быть позже начала');
     busy.value=true;
     await adminApi.save(path.value,body,id.value??undefined);
+    if (resource.value === 'equipment/units' && id.value) historyRevision.value++;
     if (id.value) {
       baseline.value = {...values.value};
       baselineItems.value = JSON.stringify(components.value);
@@ -120,28 +127,30 @@ async function submit(){
     await load();success.value='Изменения сохранены';
   }catch(e){error.value=e instanceof Error?e.message:'Не удалось сохранить';}finally{busy.value=false;}
 }
-const canSendToMaintenance = computed(() =>
-  resource.value === 'equipment/units' && id.value !== null && baseline.value.status === 'available'
-);
+const maintenanceReason = ref('');
+const historyRevision = ref(0);
+const unitStatus = computed(() => resource.value === 'equipment/units' && id.value !== null
+  ? baseline.value.status : undefined);
+watch([resource, id], () => { maintenanceReason.value = ''; });
 
-async function sendToMaintenance() {
+async function changeMaintenance(status: 'maintenance' | 'available') {
   const unitId = id.value;
-  if (unitId === null || !canSendToMaintenance.value || busy.value || detailLoading.value) return;
-  if (!confirm('Отправить выбранный экземпляр на техобслуживание?')) return;
-
+  const reason = maintenanceReason.value.trim();
+  if (unitId === null || busy.value || detailLoading.value ||
+      (status === 'maintenance' ? unitStatus.value !== 'available' || !reason : unitStatus.value !== 'maintenance')) return;
   busy.value = true;
   error.value = '';
   success.value = '';
   try {
-    await adminApi.save('equipment/units', { status: 'maintenance' }, unitId);
-    baseline.value.status = 'maintenance';
-    values.value.status = 'maintenance';
-    success.value = 'Экземпляр отправлен на техобслуживание.';
+    await adminApi.save('equipment/units', { status, ...(reason ? { reason } : {}) }, unitId);
+    baseline.value.status = status;
+    values.value.status = status;
+    maintenanceReason.value = '';
+    historyRevision.value++;
+    success.value = status === 'maintenance' ? 'Экземпляр отправлен на техобслуживание.' : 'Техобслуживание завершено.';
   } catch (e) {
-    error.value = e instanceof Error ? e.message : 'Не удалось отправить экземпляр на техобслуживание.';
-  } finally {
-    busy.value = false;
-  }
+    error.value = (e as Error).message;
+  } finally { busy.value = false; }
 }
 
 async function remove(){
@@ -173,16 +182,20 @@ async function remove(){
     </fieldset>
     <p v-if="error" class="state-error" role="alert">{{error}}</p>
     <p v-if="success" role="status">{{success}}</p>
-    <button
-      v-if="canSendToMaintenance"
-      type="button"
-      class="btn btn--outline"
-      :disabled="busy || detailLoading"
-      @click="sendToMaintenance"
-    >Отправить на техобслуживание</button>
+    <template v-if="unitStatus === 'available' || unitStatus === 'maintenance'">
+      <label v-if="unitStatus === 'available'">Причина техобслуживания
+        <textarea v-model="maintenanceReason" class="field" maxlength="500" :disabled="busy"></textarea>
+      </label>
+      <button v-if="unitStatus === 'available'" type="button" class="btn btn--outline"
+        :disabled="busy || detailLoading || !maintenanceReason.trim()" @click="changeMaintenance('maintenance')">Отправить на техобслуживание</button>
+      <button v-else type="button" class="btn btn--outline"
+        :disabled="busy || detailLoading" @click="changeMaintenance('available')">Завершить техобслуживание</button>
+    </template>
     <button class="btn btn--primary" :disabled="busy || detailLoading">Сохранить</button>
     <button v-if="id && resource!=='equipment/units'" type="button" class="btn btn--outline" :disabled="busy" @click="remove">Удалить / деактивировать</button>
     <button type="button" class="btn btn--outline" :disabled="busy" @click="load">Обновить список</button>
   </form>
+  <UnitEventLog v-if="resource === 'equipment/units' && id" :unit-id="id" :revision="historyRevision" />
   <EquipmentUnitHistory v-if="resource === 'equipment/units' && id" :unit-id="id" />
 </template>
+
