@@ -112,6 +112,16 @@ async function loadEquipmentCategories() {
   }
 }
 
+const setPhotos = {
+  ski: {
+    adult: '/images/kit-ski-adult.jpg',
+    child: '/images/kit-ski-child.jpg',
+  },
+  snowboard: {
+    adult: '/images/kit-snowboard-adult.jpg',
+    child: '/images/kit-snowboard-child.jpg',
+  },
+};
 function mapSet(set: BackendEquipmentSet): Equipment {
   return {
     id: set.id,
@@ -120,7 +130,7 @@ function mapSet(set: BackendEquipmentSet): Equipment {
     category: 'kit',
     pricePerHour: set.price_per_hour,
     stock: 0,
-    imageUrl: null,
+    imageUrl: setPhotos[set.sport_type]?.[set.age_group] ?? null,
     active: set.is_active,
   };
 }
