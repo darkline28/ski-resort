@@ -1,6 +1,6 @@
 import { request } from './client';
 import type {
-  AuthResponse, Booking, BookingStatus, BookingType, Equipment, EquipmentCategory, Instructor,
+  AuthResponse, Booking, BookingStatus, BookingType, Equipment, EquipmentCategory, EquipmentSport, Instructor,
   Lesson, LessonBookingPayload, LessonCategory, LoginPayload, RegisterPayload, RentalBookingPayload, Slot, User,
 } from '@/types';
 
@@ -18,6 +18,7 @@ type BackendEquipment = {
   id:number;
   name: string;
   category:string;
+  sport_type: EquipmentSport;
   description?:string;
   price_per_hour: number;
   image_url?: string | null;
@@ -37,6 +38,7 @@ function mapEquipment(item: BackendEquipment): Equipment {
   return {
     id:item.id,
     category:item.category,
+    sportType: item.sport_type,
     title: item.name,
     pricePerHour: item.price_per_hour,
     stock: item.quantity,
@@ -97,7 +99,8 @@ function mapService(item: BackendService): Lesson {
     durationMin: item.duration_minutes,
     price: item.price,
     active: item.is_active,
-    category: 'individual',
+    category: name.includes('сноуборд') ? 'snowboard' : /лыж|карвинг/.test(name) ? 'ski' : 'individual',
+    isIndividual: name.includes('индивидуальн'),
     imageUrl: catalogImage(item.image_url) ?? servicePhotos.get(name) ?? null,
   };
 }
@@ -162,7 +165,7 @@ instructors: async () =>
     end: slot.ends_at,
   }));
 },
-  equipmentSet: (id: number) => request<{id:number;name:string;description?:string;sport_type:string;age_group:string;price_per_hour:number;is_active:boolean;items:{category_id:number;category_name:string;quantity:number}[]}>(`/equipment/sets/${id}`),
+  equipmentSet: (id: number) => request<{id:number;name:string;description?:string;sport_type: 'ski' | 'snowboard';age_group: 'adult' | 'child';price_per_hour:number;is_active:boolean;items:{category_id:number;category_name:string;quantity:number}[]}>(`/equipment/sets/${id}`),
   equipmentAvailability: (id: number | undefined, start: string, end: string) =>
     request<{ equipment_id: number; size: string; available_quantity: number }[]>('/equipment/availability', { query: { equipment_id: id, starts_at: start, ends_at: end } }),
 };
