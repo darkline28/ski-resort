@@ -154,6 +154,9 @@ type Error struct {
 	Message string `json:"message"`
 }
 
+// AdminId defines model for AdminId.
+type AdminId = int
+
 // ListEquipmentParams defines parameters for ListEquipment.
 type ListEquipmentParams struct {
 	// Category Фильтрация по категории снаряжения

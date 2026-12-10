@@ -112,7 +112,7 @@ func (h *Handler) GetEquipmentUnitHistory(ctx context.Context, request api.GetEq
 	history, err := h.service.GetEquipmentUnitHistory(ctx, request.Id)
 	switch {
 	case errors.Is(err, ErrInvalidInput):
-		return api.GetEquipmentUnitHistory400JSONResponse{AdminBadRequestJSONResponse: api.AdminBadRequestJSONResponse(apiError(err))}, nil
+		return api.GetEquipmentUnitHistory400JSONResponse{BackendBadRequestJSONResponse: api.BackendBadRequestJSONResponse(apiError(err))}, nil
 	case errors.Is(err, ErrNotFound):
 		return api.GetEquipmentUnitHistory404JSONResponse{AdminNotFoundJSONResponse: api.AdminNotFoundJSONResponse(apiError(err))}, nil
 	case err != nil:

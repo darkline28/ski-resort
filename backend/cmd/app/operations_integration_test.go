@@ -27,6 +27,7 @@ type fixture struct {
 	pool                                               *pgxpool.Pool
 	ctx                                                context.Context
 	client, other, instructor, teacher, admin, service int
+	otherTeacher                                       int
 	handler                                            http.Handler
 	secret                                             []byte
 }
@@ -83,10 +84,12 @@ func (f *fixture) id(query string, args ...any) int {
 
 func (f *fixture) request(method, path, role, body string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(method, path, strings.NewReader(body))
-	user := map[string]int{"admin": f.admin, "client": f.client, "instructor": f.teacher, "other": f.other}[role]
+	user := map[string]int{"admin": f.admin, "client": f.client, "instructor": f.teacher, "other": f.other, "other-instructor": f.otherTeacher}[role]
 	if user > 0 {
 		if role == "other" {
 			role = "client"
+		} else if role == "other-instructor" {
+			role = "instructor"
 		}
 		claims := middleware.Claims{Role: role, RegisteredClaims: jwt.RegisteredClaims{Subject: fmt.Sprint(user)}}
 		token, err := jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(f.secret)

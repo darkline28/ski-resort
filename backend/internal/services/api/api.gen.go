@@ -31,6 +31,9 @@ type Service struct {
 	Price           int     `json:"price"`
 }
 
+// AdminId defines model for AdminId.
+type AdminId = int
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListServices Получить список доступных услуг

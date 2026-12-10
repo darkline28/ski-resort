@@ -53,6 +53,39 @@ func (r *PostgresRepository) CreateEquipment(ctx context.Context, params CreateE
 }
 
 func (r *PostgresRepository) UpdateEquipment(ctx context.Context, id int, params UpdateEquipmentParams) (*Equipment, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(82416310)"); err != nil {
+		return nil, err
+	}
+	var categoryID int
+	var sportType string
+	err = tx.QueryRow(ctx, "SELECT category_id, sport_type FROM equipment WHERE id = $1 FOR UPDATE", id).Scan(&categoryID, &sportType)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	if (params.CategoryID != nil && *params.CategoryID != categoryID) || (params.SportType != nil && *params.SportType != sportType) {
+		var reserved bool
+		query := `SELECT EXISTS (
+			SELECT 1 FROM equipment_units u
+			JOIN equipment_booking_items i ON i.equipment_unit_id = u.id
+			JOIN equipment_bookings b ON b.id = i.booking_id
+			WHERE u.equipment_id = $1 AND ` + activeEquipmentBookingCondition + `
+		)`
+		if err := tx.QueryRow(ctx, query, id).Scan(&reserved); err != nil {
+			return nil, err
+		}
+		if reserved {
+			return nil, ErrConflict
+		}
+	}
+
 	query := `
 		UPDATE equipment
 		SET category_id = COALESCE($2, category_id),
@@ -66,7 +99,7 @@ func (r *PostgresRepository) UpdateEquipment(ctx context.Context, id int, params
 	`
 
 	var equipment Equipment
-	err := r.pool.QueryRow(ctx, query, id, params.CategoryID, params.Name, params.Description, params.ImageURL, params.PricePerHour, params.SportType).Scan(&equipment.ID, &equipment.CategoryID, &equipment.Name, &equipment.Description, &equipment.ImageURL, &equipment.PricePerHour, &equipment.SportType)
+	err = tx.QueryRow(ctx, query, id, params.CategoryID, params.Name, params.Description, params.ImageURL, params.PricePerHour, params.SportType).Scan(&equipment.ID, &equipment.CategoryID, &equipment.Name, &equipment.Description, &equipment.ImageURL, &equipment.PricePerHour, &equipment.SportType)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
@@ -74,7 +107,7 @@ func (r *PostgresRepository) UpdateEquipment(ctx context.Context, id int, params
 		return nil, fmt.Errorf("update equipment: %w", dbError(err))
 	}
 
-	return &equipment, nil
+	return &equipment, tx.Commit(ctx)
 }
 
 func (r *PostgresRepository) DeleteEquipment(ctx context.Context, id int) error {

@@ -563,6 +563,9 @@ type AdminUnauthorized = Error
 // AdminUnprocessable defines model for AdminUnprocessable.
 type AdminUnprocessable = Error
 
+// BackendBadRequest defines model for BackendBadRequest.
+type BackendBadRequest = Error
+
 // GetAdminEquipmentBookingsParams defines parameters for GetAdminEquipmentBookings.
 type GetAdminEquipmentBookingsParams struct {
 	Status *AdminRentalStatus  `form:"status,omitempty" json:"status,omitempty"`
@@ -1955,6 +1958,11 @@ type AdminUnauthorizedJSONResponse Error
 
 type AdminUnprocessableJSONResponse Error
 
+type BackendBadRequestJSONResponse Error
+type BackendBadRequestTextResponse string
+
+type BackendUnauthorizedTextResponse string
+
 type GetAdminClientsRequestObject struct {
 }
 
@@ -2039,17 +2047,14 @@ func (response GetAdminDashboard200JSONResponse) VisitGetAdminDashboardResponse(
 	return err
 }
 
-type GetAdminDashboard401JSONResponse struct{ AdminUnauthorizedJSONResponse }
+type GetAdminDashboard401TextResponse BackendUnauthorizedTextResponse
 
-func (response GetAdminDashboard401JSONResponse) VisitGetAdminDashboardResponse(w http.ResponseWriter) error {
+func (response GetAdminDashboard401TextResponse) VisitGetAdminDashboardResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
 	return err
 }
 
@@ -2635,7 +2640,7 @@ func (response ReplaceRentalUnit200JSONResponse) VisitReplaceRentalUnitResponse(
 	return err
 }
 
-type ReplaceRentalUnit400JSONResponse struct{ AdminBadRequestJSONResponse }
+type ReplaceRentalUnit400JSONResponse struct{ BackendBadRequestJSONResponse }
 
 func (response ReplaceRentalUnit400JSONResponse) VisitReplaceRentalUnitResponse(w http.ResponseWriter) error {
 
@@ -2649,17 +2654,25 @@ func (response ReplaceRentalUnit400JSONResponse) VisitReplaceRentalUnitResponse(
 	return err
 }
 
-type ReplaceRentalUnit401JSONResponse struct{ AdminUnauthorizedJSONResponse }
+type ReplaceRentalUnit400TextResponse BackendBadRequestTextResponse
 
-func (response ReplaceRentalUnit401JSONResponse) VisitReplaceRentalUnitResponse(w http.ResponseWriter) error {
+func (response ReplaceRentalUnit400TextResponse) VisitReplaceRentalUnitResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(400)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
+	return err
+}
+
+type ReplaceRentalUnit401TextResponse BackendUnauthorizedTextResponse
+
+func (response ReplaceRentalUnit401TextResponse) VisitReplaceRentalUnitResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
 	return err
 }
 
@@ -3415,7 +3428,7 @@ func (response GetEquipmentUnitHistory200JSONResponse) VisitGetEquipmentUnitHist
 	return err
 }
 
-type GetEquipmentUnitHistory400JSONResponse struct{ AdminBadRequestJSONResponse }
+type GetEquipmentUnitHistory400JSONResponse struct{ BackendBadRequestJSONResponse }
 
 func (response GetEquipmentUnitHistory400JSONResponse) VisitGetEquipmentUnitHistoryResponse(w http.ResponseWriter) error {
 
@@ -3429,17 +3442,25 @@ func (response GetEquipmentUnitHistory400JSONResponse) VisitGetEquipmentUnitHist
 	return err
 }
 
-type GetEquipmentUnitHistory401JSONResponse struct{ AdminUnauthorizedJSONResponse }
+type GetEquipmentUnitHistory400TextResponse BackendBadRequestTextResponse
 
-func (response GetEquipmentUnitHistory401JSONResponse) VisitGetEquipmentUnitHistoryResponse(w http.ResponseWriter) error {
+func (response GetEquipmentUnitHistory400TextResponse) VisitGetEquipmentUnitHistoryResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(400)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
+	return err
+}
+
+type GetEquipmentUnitHistory401TextResponse BackendUnauthorizedTextResponse
+
+func (response GetEquipmentUnitHistory401TextResponse) VisitGetEquipmentUnitHistoryResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
 	return err
 }
 

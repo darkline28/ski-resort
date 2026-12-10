@@ -36,7 +36,7 @@ func (h *Handler) ListInstructorTimeOff(ctx context.Context, request api.ListIns
 		body := timeOffError(ctx, err)
 		switch body.Error {
 		case "invalid_input":
-			return api.ListInstructorTimeOff400JSONResponse{AdminBadRequestJSONResponse: api.AdminBadRequestJSONResponse(body)}, nil
+			return api.ListInstructorTimeOff400JSONResponse{BackendBadRequestJSONResponse: api.BackendBadRequestJSONResponse(body)}, nil
 		case "not_found":
 			return api.ListInstructorTimeOff404JSONResponse{AdminNotFoundJSONResponse: api.AdminNotFoundJSONResponse(body)}, nil
 		case "conflict":
@@ -58,14 +58,14 @@ func (h *Handler) CreateInstructorTimeOff(ctx context.Context, request api.Creat
 		return api.CreateInstructorTimeOff403JSONResponse{AdminForbiddenJSONResponse: api.AdminForbiddenJSONResponse(api.Error{Error: "forbidden", Message: "Доступно только инструктору"})}, nil
 	}
 	if request.Body == nil {
-		return api.CreateInstructorTimeOff400JSONResponse{AdminBadRequestJSONResponse: api.AdminBadRequestJSONResponse(timeOffError(ctx, ErrInvalidTimeOff))}, nil
+		return api.CreateInstructorTimeOff400JSONResponse{BackendBadRequestJSONResponse: api.BackendBadRequestJSONResponse(timeOffError(ctx, ErrInvalidTimeOff))}, nil
 	}
 	block, err := h.service.SaveTimeOff(ctx, userID, 0, TimeOff{StartsAt: request.Body.StartsAt, EndsAt: request.Body.EndsAt, Reason: request.Body.Reason})
 	if err != nil {
 		body := timeOffError(ctx, err)
 		switch body.Error {
 		case "invalid_input":
-			return api.CreateInstructorTimeOff400JSONResponse{AdminBadRequestJSONResponse: api.AdminBadRequestJSONResponse(body)}, nil
+			return api.CreateInstructorTimeOff400JSONResponse{BackendBadRequestJSONResponse: api.BackendBadRequestJSONResponse(body)}, nil
 		case "not_found":
 			return api.CreateInstructorTimeOff404JSONResponse{AdminNotFoundJSONResponse: api.AdminNotFoundJSONResponse(body)}, nil
 		case "conflict":
@@ -83,14 +83,14 @@ func (h *Handler) UpdateInstructorTimeOff(ctx context.Context, request api.Updat
 		return api.UpdateInstructorTimeOff403JSONResponse{AdminForbiddenJSONResponse: api.AdminForbiddenJSONResponse(api.Error{Error: "forbidden", Message: "Доступно только инструктору"})}, nil
 	}
 	if request.Body == nil || request.Id <= 0 {
-		return api.UpdateInstructorTimeOff400JSONResponse{AdminBadRequestJSONResponse: api.AdminBadRequestJSONResponse(timeOffError(ctx, ErrInvalidTimeOff))}, nil
+		return api.UpdateInstructorTimeOff400JSONResponse{BackendBadRequestJSONResponse: api.BackendBadRequestJSONResponse(timeOffError(ctx, ErrInvalidTimeOff))}, nil
 	}
 	block, err := h.service.SaveTimeOff(ctx, userID, request.Id, TimeOff{StartsAt: request.Body.StartsAt, EndsAt: request.Body.EndsAt, Reason: request.Body.Reason})
 	if err != nil {
 		body := timeOffError(ctx, err)
 		switch body.Error {
 		case "invalid_input":
-			return api.UpdateInstructorTimeOff400JSONResponse{AdminBadRequestJSONResponse: api.AdminBadRequestJSONResponse(body)}, nil
+			return api.UpdateInstructorTimeOff400JSONResponse{BackendBadRequestJSONResponse: api.BackendBadRequestJSONResponse(body)}, nil
 		case "not_found":
 			return api.UpdateInstructorTimeOff404JSONResponse{AdminNotFoundJSONResponse: api.AdminNotFoundJSONResponse(body)}, nil
 		case "conflict":
@@ -112,7 +112,7 @@ func (h *Handler) DeleteInstructorTimeOff(ctx context.Context, request api.Delet
 		body := timeOffError(ctx, err)
 		switch body.Error {
 		case "invalid_input":
-			return api.DeleteInstructorTimeOff400JSONResponse{AdminBadRequestJSONResponse: api.AdminBadRequestJSONResponse(body)}, nil
+			return api.DeleteInstructorTimeOff400JSONResponse{BackendBadRequestJSONResponse: api.BackendBadRequestJSONResponse(body)}, nil
 		case "not_found":
 			return api.DeleteInstructorTimeOff404JSONResponse{AdminNotFoundJSONResponse: api.AdminNotFoundJSONResponse(body)}, nil
 		case "conflict":

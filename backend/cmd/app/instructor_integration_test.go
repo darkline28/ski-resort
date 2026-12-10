@@ -47,7 +47,8 @@ func TestInstructorCalendar(t *testing.T) {
 
 func TestInstructorTimeOff(t *testing.T) {
 	f := setup(t)
-	other := setup(t)
+	f.otherTeacher = f.id("INSERT INTO users(name,email,phone,password_hash,role) VALUES('Other instructor','other-teacher@example.invalid','+70000000000','unused','instructor') RETURNING id")
+	f.exec("INSERT INTO instructors(user_id,specialization,experience_years) VALUES($1,'ski',1)", f.otherTeacher)
 	loc, _ := time.LoadLocation("Europe/Moscow")
 	date := time.Now().In(loc).AddDate(0, 0, 2)
 	start := time.Date(date.Year(), date.Month(), date.Day(), 9, 0, 0, 0, loc)
@@ -68,8 +69,8 @@ func TestInstructorTimeOff(t *testing.T) {
 		t.Fatal(block)
 	}
 	path := fmt.Sprintf("%s/%d", base, block.Id)
-	f.check(other.request("PUT", path, "instructor", body(start)), 404, nil)
-	f.check(other.request("DELETE", path, "instructor", ""), 404, nil)
+	f.check(f.request("PUT", path, "other-instructor", body(start)), 404, nil)
+	f.check(f.request("DELETE", path, "other-instructor", ""), 404, nil)
 	f.check(f.request("POST", base, "instructor", body(start.Add(time.Hour))), 409, nil)
 	f.check(f.request("PUT", path, "instructor", body(start.Add(2*time.Hour))), 200, nil)
 	f.check(f.request("GET", base, "instructor", ""), 200, nil)

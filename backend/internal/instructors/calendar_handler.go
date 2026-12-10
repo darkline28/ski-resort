@@ -23,7 +23,7 @@ func (h *Handler) GetInstructorCalendar(ctx context.Context, request api.GetInst
 	calendar, err := h.service.GetCalendar(ctx, userID, request.Params.DateFrom.Time, request.Params.DateTo.Time)
 	switch {
 	case errors.Is(err, ErrInvalidCalendarRange):
-		return api.GetInstructorCalendar400JSONResponse{AdminBadRequestJSONResponse: api.AdminBadRequestJSONResponse{Error: "invalid_input", Message: "Некорректный диапазон дат"}}, nil
+		return api.GetInstructorCalendar400JSONResponse{BackendBadRequestJSONResponse: api.BackendBadRequestJSONResponse{Error: "invalid_input", Message: "Некорректный диапазон дат"}}, nil
 	case errors.Is(err, ErrInstructorNotFound):
 		return api.GetInstructorCalendar404JSONResponse{AdminNotFoundJSONResponse: api.AdminNotFoundJSONResponse{Error: "not_found", Message: "Инструктор не найден"}}, nil
 	case err != nil:

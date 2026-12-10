@@ -75,20 +75,21 @@ func (r *PostgresRepository) UpdateEquipmentUnit(ctx context.Context, id int, pa
 		return nil, err
 	}
 
-	var previousStatus string
-	err = tx.QueryRow(ctx, "SELECT status FROM equipment_units WHERE id = $1 FOR UPDATE", id).Scan(&previousStatus)
+	var previousStatus, previousSize string
+	err = tx.QueryRow(ctx, "SELECT status, size FROM equipment_units WHERE id = $1 FOR UPDATE", id).Scan(&previousStatus, &previousSize)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
-	if params.Status != nil && *params.Status == "maintenance" && previousStatus != "maintenance" {
+	changingSize := params.Size != nil && *params.Size != previousSize
+	disablingUnit := params.Status != nil && *params.Status != "available" && *params.Status != previousStatus
+	if changingSize || disablingUnit {
 		var reserved bool
 		query := `SELECT EXISTS (
 			SELECT 1 FROM equipment_booking_items i JOIN equipment_bookings b ON b.id = i.booking_id
-			WHERE i.equipment_unit_id = $1 AND
-			      (b.status = 'issued' OR (b.status IN ('pending', 'confirmed') AND b.ends_at > statement_timestamp()))
+			WHERE i.equipment_unit_id = $1 AND ` + activeEquipmentBookingCondition + `
 		)`
 		if err := tx.QueryRow(ctx, query, id).Scan(&reserved); err != nil {
 			return nil, err

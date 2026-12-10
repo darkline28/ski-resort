@@ -221,6 +221,9 @@ type AdminNotFound = Error
 // AdminUnauthorized defines model for AdminUnauthorized.
 type AdminUnauthorized = Error
 
+// BackendBadRequest defines model for BackendBadRequest.
+type BackendBadRequest = Error
+
 // GetInstructorCalendarParams defines parameters for GetInstructorCalendar.
 type GetInstructorCalendarParams struct {
 	DateFrom openapi_types.Date `form:"date_from" json:"date_from"`
@@ -808,6 +811,11 @@ type AdminNotFoundJSONResponse Error
 
 type AdminUnauthorizedJSONResponse Error
 
+type BackendBadRequestJSONResponse Error
+type BackendBadRequestTextResponse string
+
+type BackendUnauthorizedTextResponse string
+
 type GetInstructorCalendarRequestObject struct {
 	Params GetInstructorCalendarParams
 }
@@ -830,7 +838,7 @@ func (response GetInstructorCalendar200JSONResponse) VisitGetInstructorCalendarR
 	return err
 }
 
-type GetInstructorCalendar400JSONResponse struct{ AdminBadRequestJSONResponse }
+type GetInstructorCalendar400JSONResponse struct{ BackendBadRequestJSONResponse }
 
 func (response GetInstructorCalendar400JSONResponse) VisitGetInstructorCalendarResponse(w http.ResponseWriter) error {
 
@@ -844,17 +852,25 @@ func (response GetInstructorCalendar400JSONResponse) VisitGetInstructorCalendarR
 	return err
 }
 
-type GetInstructorCalendar401JSONResponse struct{ AdminUnauthorizedJSONResponse }
+type GetInstructorCalendar400TextResponse BackendBadRequestTextResponse
 
-func (response GetInstructorCalendar401JSONResponse) VisitGetInstructorCalendarResponse(w http.ResponseWriter) error {
+func (response GetInstructorCalendar400TextResponse) VisitGetInstructorCalendarResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(400)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
+	return err
+}
+
+type GetInstructorCalendar401TextResponse BackendUnauthorizedTextResponse
+
+func (response GetInstructorCalendar401TextResponse) VisitGetInstructorCalendarResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
 	return err
 }
 
@@ -921,7 +937,7 @@ func (response ListInstructorTimeOff200JSONResponse) VisitListInstructorTimeOffR
 	return err
 }
 
-type ListInstructorTimeOff400JSONResponse struct{ AdminBadRequestJSONResponse }
+type ListInstructorTimeOff400JSONResponse struct{ BackendBadRequestJSONResponse }
 
 func (response ListInstructorTimeOff400JSONResponse) VisitListInstructorTimeOffResponse(w http.ResponseWriter) error {
 
@@ -935,17 +951,25 @@ func (response ListInstructorTimeOff400JSONResponse) VisitListInstructorTimeOffR
 	return err
 }
 
-type ListInstructorTimeOff401JSONResponse struct{ AdminUnauthorizedJSONResponse }
+type ListInstructorTimeOff400TextResponse BackendBadRequestTextResponse
 
-func (response ListInstructorTimeOff401JSONResponse) VisitListInstructorTimeOffResponse(w http.ResponseWriter) error {
+func (response ListInstructorTimeOff400TextResponse) VisitListInstructorTimeOffResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(400)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
+	return err
+}
+
+type ListInstructorTimeOff401TextResponse BackendUnauthorizedTextResponse
+
+func (response ListInstructorTimeOff401TextResponse) VisitListInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
 	return err
 }
 
@@ -1027,7 +1051,7 @@ func (response CreateInstructorTimeOff201JSONResponse) VisitCreateInstructorTime
 	return err
 }
 
-type CreateInstructorTimeOff400JSONResponse struct{ AdminBadRequestJSONResponse }
+type CreateInstructorTimeOff400JSONResponse struct{ BackendBadRequestJSONResponse }
 
 func (response CreateInstructorTimeOff400JSONResponse) VisitCreateInstructorTimeOffResponse(w http.ResponseWriter) error {
 
@@ -1041,17 +1065,25 @@ func (response CreateInstructorTimeOff400JSONResponse) VisitCreateInstructorTime
 	return err
 }
 
-type CreateInstructorTimeOff401JSONResponse struct{ AdminUnauthorizedJSONResponse }
+type CreateInstructorTimeOff400TextResponse BackendBadRequestTextResponse
 
-func (response CreateInstructorTimeOff401JSONResponse) VisitCreateInstructorTimeOffResponse(w http.ResponseWriter) error {
+func (response CreateInstructorTimeOff400TextResponse) VisitCreateInstructorTimeOffResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(400)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
+	return err
+}
+
+type CreateInstructorTimeOff401TextResponse BackendUnauthorizedTextResponse
+
+func (response CreateInstructorTimeOff401TextResponse) VisitCreateInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
 	return err
 }
 
@@ -1127,7 +1159,7 @@ func (response DeleteInstructorTimeOff204Response) VisitDeleteInstructorTimeOffR
 	return nil
 }
 
-type DeleteInstructorTimeOff400JSONResponse struct{ AdminBadRequestJSONResponse }
+type DeleteInstructorTimeOff400JSONResponse struct{ BackendBadRequestJSONResponse }
 
 func (response DeleteInstructorTimeOff400JSONResponse) VisitDeleteInstructorTimeOffResponse(w http.ResponseWriter) error {
 
@@ -1141,17 +1173,25 @@ func (response DeleteInstructorTimeOff400JSONResponse) VisitDeleteInstructorTime
 	return err
 }
 
-type DeleteInstructorTimeOff401JSONResponse struct{ AdminUnauthorizedJSONResponse }
+type DeleteInstructorTimeOff400TextResponse BackendBadRequestTextResponse
 
-func (response DeleteInstructorTimeOff401JSONResponse) VisitDeleteInstructorTimeOffResponse(w http.ResponseWriter) error {
+func (response DeleteInstructorTimeOff400TextResponse) VisitDeleteInstructorTimeOffResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(400)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
+	return err
+}
+
+type DeleteInstructorTimeOff401TextResponse BackendUnauthorizedTextResponse
+
+func (response DeleteInstructorTimeOff401TextResponse) VisitDeleteInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
 	return err
 }
 
@@ -1234,7 +1274,7 @@ func (response UpdateInstructorTimeOff200JSONResponse) VisitUpdateInstructorTime
 	return err
 }
 
-type UpdateInstructorTimeOff400JSONResponse struct{ AdminBadRequestJSONResponse }
+type UpdateInstructorTimeOff400JSONResponse struct{ BackendBadRequestJSONResponse }
 
 func (response UpdateInstructorTimeOff400JSONResponse) VisitUpdateInstructorTimeOffResponse(w http.ResponseWriter) error {
 
@@ -1248,17 +1288,25 @@ func (response UpdateInstructorTimeOff400JSONResponse) VisitUpdateInstructorTime
 	return err
 }
 
-type UpdateInstructorTimeOff401JSONResponse struct{ AdminUnauthorizedJSONResponse }
+type UpdateInstructorTimeOff400TextResponse BackendBadRequestTextResponse
 
-func (response UpdateInstructorTimeOff401JSONResponse) VisitUpdateInstructorTimeOffResponse(w http.ResponseWriter) error {
+func (response UpdateInstructorTimeOff400TextResponse) VisitUpdateInstructorTimeOffResponse(w http.ResponseWriter) error {
 
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(400)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
+	return err
+}
+
+type UpdateInstructorTimeOff401TextResponse BackendUnauthorizedTextResponse
+
+func (response UpdateInstructorTimeOff401TextResponse) VisitUpdateInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
 	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
 	return err
 }
 

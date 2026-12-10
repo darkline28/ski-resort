@@ -141,6 +141,9 @@ func (r *PostgresRepository) GetEquipmentBookings(ctx context.Context, filter Eq
 	return bookings, nil
 }
 
+const activeEquipmentBookingCondition = `(b.status = 'issued' OR
+	(b.status IN ('pending', 'confirmed') AND b.ends_at > statement_timestamp()))`
+
 const rentalConflictsSQL = `
 		SELECT issued.id AS issued_booking_id, blocked.id AS blocked_booking_id, issued_item.equipment_unit_id,
 		       issued.ends_at < NOW() AS is_overdue, blocked.starts_at AS blocked_starts_at

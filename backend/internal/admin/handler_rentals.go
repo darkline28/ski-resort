@@ -164,13 +164,13 @@ func (h *Handler) ReplaceRentalUnit(ctx context.Context, request api.ReplaceRent
 		return api.ReplaceRentalUnit403JSONResponse{AdminForbiddenJSONResponse: api.AdminForbiddenJSONResponse{Error: "forbidden", Message: "Недостаточно прав"}}, nil
 	}
 	if request.Body == nil {
-		return api.ReplaceRentalUnit400JSONResponse{AdminBadRequestJSONResponse: api.AdminBadRequestJSONResponse(apiError(ErrInvalidInput))}, nil
+		return api.ReplaceRentalUnit400JSONResponse{BackendBadRequestJSONResponse: api.BackendBadRequestJSONResponse(apiError(ErrInvalidInput))}, nil
 	}
 	actorID, _ := middleware.UserIDFromContext(ctx)
 	booking, err := h.service.ReplaceRentalUnit(ctx, actorID, request.Id, request.Body.OldUnitId, request.Body.NewUnitId, request.Body.Reason)
 	switch {
 	case errors.Is(err, ErrInvalidInput):
-		return api.ReplaceRentalUnit400JSONResponse{AdminBadRequestJSONResponse: api.AdminBadRequestJSONResponse(apiError(err))}, nil
+		return api.ReplaceRentalUnit400JSONResponse{BackendBadRequestJSONResponse: api.BackendBadRequestJSONResponse(apiError(err))}, nil
 	case errors.Is(err, ErrNotFound):
 		return api.ReplaceRentalUnit404JSONResponse{AdminNotFoundJSONResponse: api.AdminNotFoundJSONResponse(apiError(err))}, nil
 	case errors.Is(err, ErrConflict), errors.Is(err, ErrInvalidTransition):

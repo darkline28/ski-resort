@@ -165,3 +165,32 @@ func TestEquipmentSetCompatibility(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestReservedEquipmentEdits(t *testing.T) {
+	f := setup(t)
+	category, model, unit := f.equipment()
+	f.exec("UPDATE equipment_categories SET code='boots' WHERE id=$1", category)
+	id := unit("160", "available", model)
+	start := time.Now().Add(time.Hour)
+	booking := f.rental(id, start, start.Add(time.Hour), "confirmed", f.client)
+	set := f.id("INSERT INTO equipment_sets(name,sport_type,age_group,price_per_hour,is_active) VALUES($1,'ski','adult',100,true) RETURNING id", fmt.Sprint("Set ", f.client))
+	f.exec("INSERT INTO equipment_set_items(equipment_set_id,equipment_category_id,quantity) VALUES($1,$2,1)", set, category)
+	booked := f.id("INSERT INTO booked_equipment_sets(booking_id,equipment_set_id,total_price) VALUES($1,$2,100) RETURNING id", booking, set)
+	f.exec("UPDATE equipment_booking_items SET booked_set_id=$2,item_total_price=NULL WHERE booking_id=$1", booking, booked)
+	modelPath := fmt.Sprintf("/admin/equipment/%d", model)
+	unitPath := fmt.Sprintf("/admin/equipment/units/%d", id)
+	setPath := fmt.Sprintf("/admin/equipment/sets/%d", set)
+	f.check(f.request("PATCH", modelPath, "admin", `{"sport_type":"snowboard"}`), 409, nil)
+	otherCategory := f.id("INSERT INTO equipment_categories(name,code) VALUES('Another category','ski') RETURNING id")
+	f.check(f.request("PATCH", modelPath, "admin", fmt.Sprintf(`{"category_id":%d,"sport_type":"ski"}`, otherCategory)), 409, nil)
+	f.check(f.request("PATCH", modelPath, "admin", `{"name":"Renamed"}`), 200, nil)
+	f.check(f.request("PATCH", unitPath, "admin", `{"size":"165"}`), 409, nil)
+	f.check(f.request("PATCH", unitPath, "admin", `{"status":"written_off"}`), 409, nil)
+	f.check(f.request("PATCH", unitPath, "admin", `{"size":"160","status":"available"}`), 200, nil)
+	f.check(f.request("PATCH", setPath, "admin", `{"sport_type":"snowboard"}`), 409, nil)
+	f.check(f.request("PATCH", setPath, "admin", fmt.Sprintf(`{"items":[{"category_id":%d,"quantity":2}]}`, category)), 409, nil)
+	f.check(f.request("PATCH", setPath, "admin", fmt.Sprintf(`{"items":[{"category_id":%d,"quantity":1}],"price_per_hour":200}`, category)), 200, nil)
+	f.check(f.request("PATCH", fmt.Sprintf("/admin/equipment-bookings/%d", booking), "admin", `{"status":"cancelled"}`), 200, nil)
+	f.check(f.request("PATCH", unitPath, "admin", `{"size":"165","status":"written_off"}`), 200, nil)
+	f.check(f.request("PATCH", modelPath, "admin", `{"sport_type":"snowboard"}`), 200, nil)
+}

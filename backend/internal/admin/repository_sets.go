@@ -88,6 +88,49 @@ func (r *PostgresRepository) UpdateEquipmentSet(ctx context.Context, id int, par
 	}
 	defer tx.Rollback(ctx)
 
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(82416310)"); err != nil {
+		return nil, err
+	}
+	var sportType string
+	err = tx.QueryRow(ctx, "SELECT sport_type FROM equipment_sets WHERE id = $1 FOR UPDATE", id).Scan(&sportType)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	itemsChanged := false
+	if params.Items != nil {
+		categoryIDs := make([]int, 0, len(*params.Items))
+		quantities := make([]int, 0, len(*params.Items))
+		for _, item := range *params.Items {
+			categoryIDs = append(categoryIDs, item.CategoryID)
+			quantities = append(quantities, item.Quantity)
+		}
+		query := `SELECT EXISTS (
+			SELECT 1 FROM (SELECT equipment_category_id, quantity FROM equipment_set_items WHERE equipment_set_id = $1) stored
+			FULL JOIN unnest($2::int[], $3::int[]) requested(category_id, quantity)
+			  ON requested.category_id = stored.equipment_category_id
+			WHERE stored.quantity IS DISTINCT FROM requested.quantity
+		)`
+		if err := tx.QueryRow(ctx, query, id, categoryIDs, quantities).Scan(&itemsChanged); err != nil {
+			return nil, err
+		}
+	}
+	if itemsChanged || (params.SportType != nil && *params.SportType != sportType) {
+		var reserved bool
+		query := `SELECT EXISTS (
+			SELECT 1 FROM booked_equipment_sets s JOIN equipment_bookings b ON b.id = s.booking_id
+			WHERE s.equipment_set_id = $1 AND ` + activeEquipmentBookingCondition + `
+		)`
+		if err := tx.QueryRow(ctx, query, id).Scan(&reserved); err != nil {
+			return nil, err
+		}
+		if reserved {
+			return nil, ErrConflict
+		}
+	}
+
 	query := `
 		UPDATE equipment_sets
 		SET name = COALESCE($2, name),
@@ -109,7 +152,7 @@ func (r *PostgresRepository) UpdateEquipmentSet(ctx context.Context, id int, par
 		return nil, fmt.Errorf("update equipment set: %w", dbError(err))
 	}
 
-	if params.Items != nil {
+	if itemsChanged {
 		_, err = tx.Exec(ctx, "DELETE FROM equipment_set_items WHERE equipment_set_id = $1", id)
 		if err != nil {
 			return nil, fmt.Errorf("delete old equipment set items: %w", dbError(err))

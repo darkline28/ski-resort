@@ -17,7 +17,7 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AdminDashboard'}
-        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '401': {$ref: '#/components/responses/BackendUnauthorized'}
         '403': {$ref: '#/components/responses/AdminForbidden'}
         '500': {$ref: '#/components/responses/AdminInternalError'}
 
@@ -83,8 +83,8 @@ paths:
               schema:
                 type: array
                 items: {$ref: '#/components/schemas/EquipmentUnitEvent'}
-        '400': {$ref: '#/components/responses/AdminBadRequest'}
-        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '400': {$ref: '#/components/responses/BackendBadRequest'}
+        '401': {$ref: '#/components/responses/BackendUnauthorized'}
         '403': {$ref: '#/components/responses/AdminForbidden'}
         '404': {$ref: '#/components/responses/AdminNotFound'}
         '500': {$ref: '#/components/responses/AdminInternalError'}
@@ -115,8 +115,8 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AdminEquipmentRental'}
-        '400': {$ref: '#/components/responses/AdminBadRequest'}
-        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '400': {$ref: '#/components/responses/BackendBadRequest'}
+        '401': {$ref: '#/components/responses/BackendUnauthorized'}
         '403': {$ref: '#/components/responses/AdminForbidden'}
         '404': {$ref: '#/components/responses/AdminNotFound'}
         '409': {$ref: '#/components/responses/AdminConflict'}
@@ -134,8 +134,8 @@ paths:
           content:
             application/json:
               schema: {type: array, items: {$ref: '#/components/schemas/InstructorTimeOff'}}
-        '400': {$ref: '#/components/responses/AdminBadRequest'}
-        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '400': {$ref: '#/components/responses/BackendBadRequest'}
+        '401': {$ref: '#/components/responses/BackendUnauthorized'}
         '403': {$ref: '#/components/responses/AdminForbidden'}
         '404': {$ref: '#/components/responses/AdminNotFound'}
         '409': {$ref: '#/components/responses/AdminConflict'}
@@ -156,8 +156,8 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/InstructorTimeOff'}
-        '400': {$ref: '#/components/responses/AdminBadRequest'}
-        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '400': {$ref: '#/components/responses/BackendBadRequest'}
+        '401': {$ref: '#/components/responses/BackendUnauthorized'}
         '403': {$ref: '#/components/responses/AdminForbidden'}
         '404': {$ref: '#/components/responses/AdminNotFound'}
         '409': {$ref: '#/components/responses/AdminConflict'}
@@ -182,8 +182,8 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/InstructorTimeOff'}
-        '400': {$ref: '#/components/responses/AdminBadRequest'}
-        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '400': {$ref: '#/components/responses/BackendBadRequest'}
+        '401': {$ref: '#/components/responses/BackendUnauthorized'}
         '403': {$ref: '#/components/responses/AdminForbidden'}
         '404': {$ref: '#/components/responses/AdminNotFound'}
         '409': {$ref: '#/components/responses/AdminConflict'}
@@ -196,8 +196,8 @@ paths:
       responses:
         '204':
           description: Операция выполнена
-        '400': {$ref: '#/components/responses/AdminBadRequest'}
-        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '400': {$ref: '#/components/responses/BackendBadRequest'}
+        '401': {$ref: '#/components/responses/BackendUnauthorized'}
         '403': {$ref: '#/components/responses/AdminForbidden'}
         '404': {$ref: '#/components/responses/AdminNotFound'}
         '409': {$ref: '#/components/responses/AdminConflict'}
@@ -225,8 +225,8 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/InstructorCalendar'}
-        '400': {$ref: '#/components/responses/AdminBadRequest'}
-        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '400': {$ref: '#/components/responses/BackendBadRequest'}
+        '401': {$ref: '#/components/responses/BackendUnauthorized'}
         '403': {$ref: '#/components/responses/AdminForbidden'}
         '404': {$ref: '#/components/responses/AdminNotFound'}
         '500': {$ref: '#/components/responses/AdminInternalError'}
@@ -2246,6 +2246,7 @@ paths:
       tags: [Admin]
       operationId: UpdateAdminEquipment
       summary: Изменить модель оборудования
+      description: Категория и sport_type защищены от изменения при действующей брони экземпляра.
       security:
         - bearerAuth: []
       requestBody:
@@ -2343,6 +2344,7 @@ paths:
       tags: [Admin]
       operationId: UpdateAdminEquipmentUnit
       summary: Изменить физический экземпляр
+      description: Изменение размера и перевод в maintenance или written_off блокируются при действующей брони или выдаче.
       security:
         - bearerAuth: []
       requestBody:
@@ -2401,6 +2403,7 @@ paths:
       tags: [Admin]
       operationId: UpdateAdminEquipmentSet
       summary: Изменить комплект
+      description: Состав и sport_type защищены от изменения при действующей брони комплекта.
       security:
         - bearerAuth: []
       requestBody:
@@ -3480,6 +3483,18 @@ components:
       
   
   responses:
+    BackendBadRequest:
+      description: Некорректные параметры или тело запроса
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+        text/plain:
+          schema: {type: string}
+    BackendUnauthorized:
+      description: Требуется действительный JWT
+      content:
+        text/plain:
+          schema: {type: string}
     AdminBadRequest:
       description: Некорректные данные запроса
       content:
