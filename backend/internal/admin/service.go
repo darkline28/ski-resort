@@ -9,6 +9,7 @@ import (
 var ErrInvalidInput = errors.New("invalid input")
 
 type AdminRepository interface {
+	ReplaceRentalUnit(ctx context.Context, actorID, bookingID, oldUnitID, newUnitID int, reason string) (*AdminEquipmentRental, error)
 	// Clients
 	GetClients(ctx context.Context) ([]Client, error)
 

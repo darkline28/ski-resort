@@ -525,6 +525,13 @@ type UpdateAdminEquipmentBookingJSONBody struct {
 	Status AdminRentalStatus `json:"status"`
 }
 
+// ReplaceRentalUnitJSONBody defines parameters for ReplaceRentalUnit.
+type ReplaceRentalUnitJSONBody struct {
+	NewUnitId int    `json:"new_unit_id"`
+	OldUnitId int    `json:"old_unit_id"`
+	Reason    string `json:"reason"`
+}
+
 // GetAdminEquipmentUnitsParams defines parameters for GetAdminEquipmentUnits.
 type GetAdminEquipmentUnitsParams struct {
 	EquipmentId *int `form:"equipment_id,omitempty" json:"equipment_id,omitempty"`
@@ -554,6 +561,9 @@ type CreateAdminEquipmentJSONRequestBody = AdminCreateEquipmentRequest
 
 // UpdateAdminEquipmentBookingJSONRequestBody defines body for UpdateAdminEquipmentBooking for application/json ContentType.
 type UpdateAdminEquipmentBookingJSONRequestBody UpdateAdminEquipmentBookingJSONBody
+
+// ReplaceRentalUnitJSONRequestBody defines body for ReplaceRentalUnit for application/json ContentType.
+type ReplaceRentalUnitJSONRequestBody ReplaceRentalUnitJSONBody
 
 // CreateAdminEquipmentSetJSONRequestBody defines body for CreateAdminEquipmentSet for application/json ContentType.
 type CreateAdminEquipmentSetJSONRequestBody = AdminCreateEquipmentSetRequest
@@ -617,6 +627,9 @@ type ServerInterface interface {
 	// UpdateAdminEquipmentBooking Изменить статус аренды
 	// (PATCH /admin/equipment-bookings/{id})
 	UpdateAdminEquipmentBooking(w http.ResponseWriter, r *http.Request, id AdminId)
+	// ReplaceRentalUnit Заменить экземпляр в действующем бронировании
+	// (POST /admin/equipment-bookings/{id}/replace-unit)
+	ReplaceRentalUnit(w http.ResponseWriter, r *http.Request, id AdminId)
 	// CreateAdminEquipmentSet Создать комплект
 	// (POST /admin/equipment/sets)
 	CreateAdminEquipmentSet(w http.ResponseWriter, r *http.Request)
@@ -870,6 +883,32 @@ func (siw *ServerInterfaceWrapper) UpdateAdminEquipmentBooking(w http.ResponseWr
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateAdminEquipmentBooking(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceRentalUnit operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceRentalUnit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id AdminId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceRentalUnit(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1764,6 +1803,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/equipment-bookings/{id}/replace-unit", wrapper.ReplaceRentalUnit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/clients", wrapper.GetAdminClients)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/services", wrapper.GetAdminServices)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/services", wrapper.CreateAdminService)
@@ -2400,6 +2440,113 @@ func (response UpdateAdminEquipmentBooking422JSONResponse) VisitUpdateAdminEquip
 type UpdateAdminEquipmentBooking500JSONResponse struct{ AdminInternalErrorJSONResponse }
 
 func (response UpdateAdminEquipmentBooking500JSONResponse) VisitUpdateAdminEquipmentBookingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRentalUnitRequestObject struct {
+	Id   AdminId `json:"id"`
+	Body *ReplaceRentalUnitJSONRequestBody
+}
+
+type ReplaceRentalUnitResponseObject interface {
+	VisitReplaceRentalUnitResponse(w http.ResponseWriter) error
+}
+
+type ReplaceRentalUnit200JSONResponse AdminEquipmentRental
+
+func (response ReplaceRentalUnit200JSONResponse) VisitReplaceRentalUnitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRentalUnit400JSONResponse struct{ AdminBadRequestJSONResponse }
+
+func (response ReplaceRentalUnit400JSONResponse) VisitReplaceRentalUnitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRentalUnit401JSONResponse struct{ AdminUnauthorizedJSONResponse }
+
+func (response ReplaceRentalUnit401JSONResponse) VisitReplaceRentalUnitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRentalUnit403JSONResponse struct{ AdminForbiddenJSONResponse }
+
+func (response ReplaceRentalUnit403JSONResponse) VisitReplaceRentalUnitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRentalUnit404JSONResponse struct{ AdminNotFoundJSONResponse }
+
+func (response ReplaceRentalUnit404JSONResponse) VisitReplaceRentalUnitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRentalUnit409JSONResponse struct{ AdminConflictJSONResponse }
+
+func (response ReplaceRentalUnit409JSONResponse) VisitReplaceRentalUnitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceRentalUnit500JSONResponse struct{ AdminInternalErrorJSONResponse }
+
+func (response ReplaceRentalUnit500JSONResponse) VisitReplaceRentalUnitResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -5371,6 +5518,9 @@ type StrictServerInterface interface {
 	// UpdateAdminEquipmentBooking Изменить статус аренды
 	// (PATCH /admin/equipment-bookings/{id})
 	UpdateAdminEquipmentBooking(ctx context.Context, request UpdateAdminEquipmentBookingRequestObject) (UpdateAdminEquipmentBookingResponseObject, error)
+	// ReplaceRentalUnit Заменить экземпляр в действующем бронировании
+	// (POST /admin/equipment-bookings/{id}/replace-unit)
+	ReplaceRentalUnit(ctx context.Context, request ReplaceRentalUnitRequestObject) (ReplaceRentalUnitResponseObject, error)
 	// CreateAdminEquipmentSet Создать комплект
 	// (POST /admin/equipment/sets)
 	CreateAdminEquipmentSet(ctx context.Context, request CreateAdminEquipmentSetRequestObject) (CreateAdminEquipmentSetResponseObject, error)
@@ -5677,6 +5827,39 @@ func (sh *strictHandler) UpdateAdminEquipmentBooking(w http.ResponseWriter, r *h
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateAdminEquipmentBookingResponseObject); ok {
 		if err := validResponse.VisitUpdateAdminEquipmentBookingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplaceRentalUnit operation middleware
+func (sh *strictHandler) ReplaceRentalUnit(w http.ResponseWriter, r *http.Request, id AdminId) {
+	var request ReplaceRentalUnitRequestObject
+
+	request.Id = id
+
+	var body ReplaceRentalUnitJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReplaceRentalUnit(ctx, request.(ReplaceRentalUnitRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceRentalUnit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceRentalUnitResponseObject); ok {
+		if err := validResponse.VisitReplaceRentalUnitResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

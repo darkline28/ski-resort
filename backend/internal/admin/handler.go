@@ -1070,3 +1070,25 @@ func (h *Handler) DeleteAdminEquipmentSet(ctx context.Context, request api.Delet
 	}
 	return api.DeleteAdminEquipmentSet204Response{}, nil
 }
+
+func (h *Handler) ReplaceRentalUnit(ctx context.Context, request api.ReplaceRentalUnitRequestObject) (api.ReplaceRentalUnitResponseObject, error) {
+	if !isAdmin(ctx) {
+		return api.ReplaceRentalUnit403JSONResponse{AdminForbiddenJSONResponse: api.AdminForbiddenJSONResponse{Error: "forbidden", Message: "Недостаточно прав"}}, nil
+	}
+	if request.Body == nil {
+		return api.ReplaceRentalUnit400JSONResponse{AdminBadRequestJSONResponse: api.AdminBadRequestJSONResponse(apiError(ErrInvalidInput))}, nil
+	}
+	actorID, _ := middleware.UserIDFromContext(ctx)
+	booking, err := h.service.ReplaceRentalUnit(ctx, actorID, request.Id, request.Body.OldUnitId, request.Body.NewUnitId, request.Body.Reason)
+	switch {
+	case errors.Is(err, ErrInvalidInput):
+		return api.ReplaceRentalUnit400JSONResponse{AdminBadRequestJSONResponse: api.AdminBadRequestJSONResponse(apiError(err))}, nil
+	case errors.Is(err, ErrNotFound):
+		return api.ReplaceRentalUnit404JSONResponse{AdminNotFoundJSONResponse: api.AdminNotFoundJSONResponse(apiError(err))}, nil
+	case errors.Is(err, ErrConflict), errors.Is(err, ErrInvalidTransition):
+		return api.ReplaceRentalUnit409JSONResponse{AdminConflictJSONResponse: api.AdminConflictJSONResponse(apiError(err))}, nil
+	case err != nil:
+		return api.ReplaceRentalUnit500JSONResponse{AdminInternalErrorJSONResponse: api.AdminInternalErrorJSONResponse(apiError(err))}, nil
+	}
+	return api.ReplaceRentalUnit200JSONResponse(toAPIRental(booking)), nil
+}

@@ -5,6 +5,39 @@ info:
   version: 1.0.0
 
 paths:
+  /admin/equipment-bookings/{id}/replace-unit:
+    parameters:
+      - $ref: '#/components/parameters/AdminId'
+    post:
+      tags: [Admin]
+      operationId: ReplaceRentalUnit
+      summary: Заменить экземпляр в действующем бронировании
+      description: Разрешено только в pending или confirmed при совпадении модели и размера.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [old_unit_id, new_unit_id, reason]
+              properties:
+                old_unit_id: {type: integer, minimum: 1}
+                new_unit_id: {type: integer, minimum: 1}
+                reason: {type: string, minLength: 1, maxLength: 500}
+      responses:
+        '200':
+          description: Бронирование после замены
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminEquipmentRental'}
+        '400': {$ref: '#/components/responses/AdminBadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '403': {$ref: '#/components/responses/AdminForbidden'}
+        '404': {$ref: '#/components/responses/AdminNotFound'}
+        '409': {$ref: '#/components/responses/AdminConflict'}
+        '500': {$ref: '#/components/responses/AdminInternalError'}
+
   /instructor/time-off:
     get:
       tags: [Instructor]
