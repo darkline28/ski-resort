@@ -1,6 +1,6 @@
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useRoute } from 'vue-router';
 const route = useRoute();
 
@@ -25,25 +25,40 @@ const props = defineProps<{
   kind: string;
 }>();
 
-const fallbackPhoto: Record<string, string> = {
-  lessons: '/images/lesson-individual.jpg',
-  equipment: '/images/eq-ski.jpg',
-  instructors: '/images/instructor-ivan.jpg',
-};
-
+const equipmentPhotos = new Map([
+  ['ski', '/images/eq-ski.jpg'],
+  ['лыжи', '/images/eq-ski.jpg'],
+  ['snowboard', '/images/eq-snowboard.jpg'],
+  ['сноуборды', '/images/eq-snowboard.jpg'],
+  ['boots', '/images/eq-boots.jpg'],
+  ['ботинки', '/images/eq-boots.jpg'],
+  ['лыжные ботинки', '/images/eq-boots.jpg'],
+  ['ботинки для сноуборда', '/images/eq-boots.jpg'],
+  ['helmet', '/images/eq-helmet.jpg'],
+  ['шлемы', '/images/eq-helmet.jpg'],
+]);
 const isEquipmentSet = computed(
   () => props.kind === 'equipment' && props.item.category === 'kit'
 );
 
-const photo = computed(() => {
-  return (
-    props.item.imageUrl ||
-    props.item.photoUrl ||
-    fallbackPhoto[props.kind] ||
-    '/images/eq-ski.jpg'
-  );
+const fallbackPhoto = computed(() => {
+  if (props.kind === 'instructors') return '/images/instructor-placeholder.svg';
+  if (props.kind === 'lessons') return '/images/lesson-individual.jpg';
+  const category = props.item.category?.trim().toLowerCase().replace(/^демо:\s*/, '') ?? '';
+  return equipmentPhotos.get(category) ?? '/images/equipment-placeholder.svg';
 });
 
+const preferredPhoto = computed(() => props.item.imageUrl?.trim() || props.item.photoUrl?.trim());
+const failedPhoto = ref<string>();
+const photo = computed(() =>
+  preferredPhoto.value && preferredPhoto.value !== failedPhoto.value
+    ? preferredPhoto.value
+    : fallbackPhoto.value
+);
+
+function useFallbackPhoto() {
+  if (photo.value !== fallbackPhoto.value) failedPhoto.value = preferredPhoto.value;
+}
 const price = computed(
   () => props.item.price ?? props.item.pricePerHour
 );
@@ -70,6 +85,7 @@ const bookingQuery = computed(() => ({
     <img
       class="item-card__photo photo"
       :src="photo"
+      @error="useFallbackPhoto"
       :alt="item.title || item.name || 'Montis'"
     />
 
