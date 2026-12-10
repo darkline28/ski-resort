@@ -9,3 +9,5 @@
 *.test
 *.out
 node_modules/
+
+/README.accounts.local.md

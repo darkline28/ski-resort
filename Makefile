@@ -61,3 +61,17 @@ gen-admin:
 		-config api/oapi-codegen.yaml \
 		-include-tags Admin \
 		api/openapi.yaml > internal/admin/api/api.gen.go
+
+SEED_DB ?= $(POSTGRES_DB)
+export POSTGRES_USER SEED_DB CONFIRM_RESET
+
+.PHONY: seed seed-reset seed-schedules
+
+seed:
+	@bash backend/seeds/apply.sh seed
+
+seed-reset:
+	@bash backend/seeds/apply.sh reset
+
+seed-schedules:
+	@bash backend/seeds/apply.sh schedules
