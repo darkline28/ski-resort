@@ -327,7 +327,17 @@ export const instructorApi = {
     mapInstructorBooking(await request<BackendInstructorBooking>(`/instructors/me/bookings/${id}/status`, { method: 'PATCH', body: { status } })),
 };
 
+export interface RentalConflict {
+  issued_booking_id: number;
+  blocked_booking_id: number;
+  equipment_unit_id: number;
+  is_overdue: boolean;
+  blocked_starts_at: string;
+}
+
 export const adminApi = {
+  overdueRentals: () => request<{ id: number }[]>('/admin/equipment-bookings/overdue'),
+  rentalConflicts: () => request<RentalConflict[]>('/admin/equipment-bookings/conflicts'),
   detail: (kind: 'services' | 'instructors', id: number) => request<Record<string, unknown>>(`/admin/${kind}/${id}`),
   clients: () => request<{id:number;name:string;email:string;phone:string}[]>('/admin/clients'),
   instructors: async () => (await request<BackendInstructor[]>('/admin/instructors')).map(mapInstructor),
