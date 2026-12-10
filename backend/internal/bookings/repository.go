@@ -16,53 +16,43 @@ func NewPostgresRepository(pool *pgxpool.Pool) *PostgresRepository {
 }
 
 func (r *PostgresRepository) CreateLessonBooking(ctx context.Context, booking CreateLessonBookingParams) (LessonBooking, error) {
-	query := `
-        INSERT INTO lesson_bookings (user_id, instructor_id, service_id, starts_at, ends_at, status, total_price)
-        VALUES ($1, $2, $3, $4, $5, 'confirmed', $6)
-        RETURNING
-            id,
-            user_id,
-            instructor_id,
-            service_id,
-            starts_at,
-            ends_at,
-            status,
-            total_price,
-            created_at`
-
-	var result LessonBooking
-
-	err := r.pool.QueryRow(ctx, query, booking.UserID,
-		booking.InstructorID, booking.ServiceID,
-		booking.StartsAt, booking.EndsAt, booking.TotalPrice,
-	).Scan(&result.ID, &result.UserID, &result.InstructorID,
-		&result.ServiceID, &result.StartsAt,
-		&result.EndsAt, &result.Status,
-		&result.TotalPrice, &result.CreatedAt,
-	)
-
+	tx, err := r.pool.Begin(ctx)
 	if err != nil {
 		return LessonBooking{}, err
 	}
-
-	return result, nil
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(82416311)"); err != nil {
+		return LessonBooking{}, err
+	}
+	var available bool
+	if err := tx.QueryRow(ctx, instructorAvailableSQL, booking.InstructorID, booking.StartsAt, booking.EndsAt).Scan(&available); err != nil {
+		return LessonBooking{}, err
+	}
+	if !available {
+		return LessonBooking{}, ErrInstructorNotAvailable
+	}
+	query := `
+		INSERT INTO lesson_bookings (user_id, instructor_id, service_id, starts_at, ends_at, status, total_price)
+		VALUES ($1, $2, $3, $4, $5, 'confirmed', $6)
+		RETURNING id, user_id, instructor_id, service_id, starts_at, ends_at, status, total_price, created_at`
+	var result LessonBooking
+	err = tx.QueryRow(ctx, query, booking.UserID, booking.InstructorID, booking.ServiceID, booking.StartsAt, booking.EndsAt, booking.TotalPrice).Scan(&result.ID, &result.UserID, &result.InstructorID, &result.ServiceID, &result.StartsAt, &result.EndsAt, &result.Status, &result.TotalPrice, &result.CreatedAt)
+	if err != nil {
+		return LessonBooking{}, err
+	}
+	return result, tx.Commit(ctx)
 }
 
-func (r *PostgresRepository) IsInstructorAvailable(ctx context.Context, instructorID int, startsAt, endsAt time.Time) (bool, error) {
-	query := `SELECT EXISTS (
-    		SELECT 1
-    		FROM instructor_schedules
-    		WHERE instructor_id = $1
-      			AND starts_at <= $2
-     			AND ends_at >= $3
-				)`
+const instructorAvailableSQL = `SELECT EXISTS (
+	SELECT 1 FROM instructor_schedules WHERE instructor_id = $1 AND starts_at <= $2 AND ends_at >= $3
+) AND NOT EXISTS (
+	SELECT 1 FROM instructor_time_off WHERE instructor_id = $1 AND starts_at < $3 AND ends_at > $2
+)`
 
+func (r *PostgresRepository) IsInstructorAvailable(ctx context.Context, instructorID int, startsAt, endsAt time.Time) (bool, error) {
 	var ok bool
-	err := r.pool.QueryRow(ctx, query, instructorID, startsAt, endsAt).Scan(&ok)
-	if err != nil {
-		return false, err
-	}
-	return ok, nil
+	err := r.pool.QueryRow(ctx, instructorAvailableSQL, instructorID, startsAt, endsAt).Scan(&ok)
+	return ok, err
 }
 
 func (r *PostgresRepository) InstructorProvidesService(ctx context.Context, instructorID, serviceID int) (bool, error) {

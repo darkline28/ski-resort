@@ -140,6 +140,7 @@ type InstructorCalendar struct {
 	Bookings  []AdminInstructorBooking     `json:"bookings"`
 	Free      []InstructorCalendarInterval `json:"free"`
 	Schedules []AdminSchedule              `json:"schedules"`
+	TimeOff   []InstructorTimeOff          `json:"time_off"`
 }
 
 // InstructorCalendarInterval defines model for InstructorCalendarInterval.
@@ -161,6 +162,21 @@ type InstructorScheduleResponse struct {
 	Date            openapi_types.Date   `json:"date"`
 	InstructorId    int                  `json:"instructor_id"`
 	Schedule        []InstructorSchedule `json:"schedule"`
+}
+
+// InstructorTimeOff defines model for InstructorTimeOff.
+type InstructorTimeOff struct {
+	EndsAt   time.Time `json:"ends_at"`
+	Id       int       `json:"id"`
+	Reason   *string   `json:"reason,omitempty"`
+	StartsAt time.Time `json:"starts_at"`
+}
+
+// InstructorTimeOffInput defines model for InstructorTimeOffInput.
+type InstructorTimeOffInput struct {
+	EndsAt   time.Time `json:"ends_at"`
+	Reason   *string   `json:"reason,omitempty"`
+	StartsAt time.Time `json:"starts_at"`
 }
 
 // Instructors defines model for Instructors.
@@ -238,6 +254,12 @@ type GetInstructorScheduleByIDParams struct {
 	Date openapi_types.Date `form:"date" json:"date"`
 }
 
+// CreateInstructorTimeOffJSONRequestBody defines body for CreateInstructorTimeOff for application/json ContentType.
+type CreateInstructorTimeOffJSONRequestBody = InstructorTimeOffInput
+
+// UpdateInstructorTimeOffJSONRequestBody defines body for UpdateInstructorTimeOff for application/json ContentType.
+type UpdateInstructorTimeOffJSONRequestBody = InstructorTimeOffInput
+
 // UpdateInstructorBookingStatusJSONRequestBody defines body for UpdateInstructorBookingStatus for application/json ContentType.
 type UpdateInstructorBookingStatusJSONRequestBody UpdateInstructorBookingStatusJSONBody
 
@@ -246,6 +268,18 @@ type ServerInterface interface {
 	// GetInstructorCalendar Получить собственный календарь инструктора
 	// (GET /instructor/calendar)
 	GetInstructorCalendar(w http.ResponseWriter, r *http.Request, params GetInstructorCalendarParams)
+	// ListInstructorTimeOff Получить собственные блокировки
+	// (GET /instructor/time-off)
+	ListInstructorTimeOff(w http.ResponseWriter, r *http.Request)
+	// CreateInstructorTimeOff Создать блокировку
+	// (POST /instructor/time-off)
+	CreateInstructorTimeOff(w http.ResponseWriter, r *http.Request)
+	// DeleteInstructorTimeOff Удалить блокировку
+	// (DELETE /instructor/time-off/{id})
+	DeleteInstructorTimeOff(w http.ResponseWriter, r *http.Request, id AdminId)
+	// UpdateInstructorTimeOff Заменить интервал и причину блокировки
+	// (PUT /instructor/time-off/{id})
+	UpdateInstructorTimeOff(w http.ResponseWriter, r *http.Request, id AdminId)
 	// ListInstructors Получить список всех инструкторов
 	// (GET /instructors)
 	ListInstructors(w http.ResponseWriter, r *http.Request)
@@ -315,6 +349,86 @@ func (siw *ServerInterfaceWrapper) GetInstructorCalendar(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetInstructorCalendar(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListInstructorTimeOff operation middleware
+func (siw *ServerInterfaceWrapper) ListInstructorTimeOff(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInstructorTimeOff(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateInstructorTimeOff operation middleware
+func (siw *ServerInterfaceWrapper) CreateInstructorTimeOff(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateInstructorTimeOff(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteInstructorTimeOff operation middleware
+func (siw *ServerInterfaceWrapper) DeleteInstructorTimeOff(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id AdminId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteInstructorTimeOff(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateInstructorTimeOff operation middleware
+func (siw *ServerInterfaceWrapper) UpdateInstructorTimeOff(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id AdminId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateInstructorTimeOff(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -666,6 +780,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/instructor/time-off", wrapper.ListInstructorTimeOff)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/instructor/time-off", wrapper.CreateInstructorTimeOff)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/instructor/time-off/{id}", wrapper.DeleteInstructorTimeOff)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/instructor/time-off/{id}", wrapper.UpdateInstructorTimeOff)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/instructor/calendar", wrapper.GetInstructorCalendar)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/instructors", wrapper.ListInstructors)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/instructors/{id}", wrapper.GetInstructorByID)
@@ -771,6 +889,424 @@ func (response GetInstructorCalendar404JSONResponse) VisitGetInstructorCalendarR
 type GetInstructorCalendar500JSONResponse struct{ AdminInternalErrorJSONResponse }
 
 func (response GetInstructorCalendar500JSONResponse) VisitGetInstructorCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInstructorTimeOffRequestObject struct {
+}
+
+type ListInstructorTimeOffResponseObject interface {
+	VisitListInstructorTimeOffResponse(w http.ResponseWriter) error
+}
+
+type ListInstructorTimeOff200JSONResponse []InstructorTimeOff
+
+func (response ListInstructorTimeOff200JSONResponse) VisitListInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInstructorTimeOff400JSONResponse struct{ AdminBadRequestJSONResponse }
+
+func (response ListInstructorTimeOff400JSONResponse) VisitListInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInstructorTimeOff401JSONResponse struct{ AdminUnauthorizedJSONResponse }
+
+func (response ListInstructorTimeOff401JSONResponse) VisitListInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInstructorTimeOff403JSONResponse struct{ AdminForbiddenJSONResponse }
+
+func (response ListInstructorTimeOff403JSONResponse) VisitListInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInstructorTimeOff404JSONResponse struct{ AdminNotFoundJSONResponse }
+
+func (response ListInstructorTimeOff404JSONResponse) VisitListInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInstructorTimeOff409JSONResponse struct{ AdminConflictJSONResponse }
+
+func (response ListInstructorTimeOff409JSONResponse) VisitListInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInstructorTimeOff500JSONResponse struct{ AdminInternalErrorJSONResponse }
+
+func (response ListInstructorTimeOff500JSONResponse) VisitListInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInstructorTimeOffRequestObject struct {
+	Body *CreateInstructorTimeOffJSONRequestBody
+}
+
+type CreateInstructorTimeOffResponseObject interface {
+	VisitCreateInstructorTimeOffResponse(w http.ResponseWriter) error
+}
+
+type CreateInstructorTimeOff201JSONResponse InstructorTimeOff
+
+func (response CreateInstructorTimeOff201JSONResponse) VisitCreateInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInstructorTimeOff400JSONResponse struct{ AdminBadRequestJSONResponse }
+
+func (response CreateInstructorTimeOff400JSONResponse) VisitCreateInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInstructorTimeOff401JSONResponse struct{ AdminUnauthorizedJSONResponse }
+
+func (response CreateInstructorTimeOff401JSONResponse) VisitCreateInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInstructorTimeOff403JSONResponse struct{ AdminForbiddenJSONResponse }
+
+func (response CreateInstructorTimeOff403JSONResponse) VisitCreateInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInstructorTimeOff404JSONResponse struct{ AdminNotFoundJSONResponse }
+
+func (response CreateInstructorTimeOff404JSONResponse) VisitCreateInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInstructorTimeOff409JSONResponse struct{ AdminConflictJSONResponse }
+
+func (response CreateInstructorTimeOff409JSONResponse) VisitCreateInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInstructorTimeOff500JSONResponse struct{ AdminInternalErrorJSONResponse }
+
+func (response CreateInstructorTimeOff500JSONResponse) VisitCreateInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteInstructorTimeOffRequestObject struct {
+	Id AdminId `json:"id"`
+}
+
+type DeleteInstructorTimeOffResponseObject interface {
+	VisitDeleteInstructorTimeOffResponse(w http.ResponseWriter) error
+}
+
+type DeleteInstructorTimeOff204Response struct {
+}
+
+func (response DeleteInstructorTimeOff204Response) VisitDeleteInstructorTimeOffResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteInstructorTimeOff400JSONResponse struct{ AdminBadRequestJSONResponse }
+
+func (response DeleteInstructorTimeOff400JSONResponse) VisitDeleteInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteInstructorTimeOff401JSONResponse struct{ AdminUnauthorizedJSONResponse }
+
+func (response DeleteInstructorTimeOff401JSONResponse) VisitDeleteInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteInstructorTimeOff403JSONResponse struct{ AdminForbiddenJSONResponse }
+
+func (response DeleteInstructorTimeOff403JSONResponse) VisitDeleteInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteInstructorTimeOff404JSONResponse struct{ AdminNotFoundJSONResponse }
+
+func (response DeleteInstructorTimeOff404JSONResponse) VisitDeleteInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteInstructorTimeOff409JSONResponse struct{ AdminConflictJSONResponse }
+
+func (response DeleteInstructorTimeOff409JSONResponse) VisitDeleteInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteInstructorTimeOff500JSONResponse struct{ AdminInternalErrorJSONResponse }
+
+func (response DeleteInstructorTimeOff500JSONResponse) VisitDeleteInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInstructorTimeOffRequestObject struct {
+	Id   AdminId `json:"id"`
+	Body *UpdateInstructorTimeOffJSONRequestBody
+}
+
+type UpdateInstructorTimeOffResponseObject interface {
+	VisitUpdateInstructorTimeOffResponse(w http.ResponseWriter) error
+}
+
+type UpdateInstructorTimeOff200JSONResponse InstructorTimeOff
+
+func (response UpdateInstructorTimeOff200JSONResponse) VisitUpdateInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInstructorTimeOff400JSONResponse struct{ AdminBadRequestJSONResponse }
+
+func (response UpdateInstructorTimeOff400JSONResponse) VisitUpdateInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInstructorTimeOff401JSONResponse struct{ AdminUnauthorizedJSONResponse }
+
+func (response UpdateInstructorTimeOff401JSONResponse) VisitUpdateInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInstructorTimeOff403JSONResponse struct{ AdminForbiddenJSONResponse }
+
+func (response UpdateInstructorTimeOff403JSONResponse) VisitUpdateInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInstructorTimeOff404JSONResponse struct{ AdminNotFoundJSONResponse }
+
+func (response UpdateInstructorTimeOff404JSONResponse) VisitUpdateInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInstructorTimeOff409JSONResponse struct{ AdminConflictJSONResponse }
+
+func (response UpdateInstructorTimeOff409JSONResponse) VisitUpdateInstructorTimeOffResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInstructorTimeOff500JSONResponse struct{ AdminInternalErrorJSONResponse }
+
+func (response UpdateInstructorTimeOff500JSONResponse) VisitUpdateInstructorTimeOffResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -1279,6 +1815,18 @@ type StrictServerInterface interface {
 	// GetInstructorCalendar Получить собственный календарь инструктора
 	// (GET /instructor/calendar)
 	GetInstructorCalendar(ctx context.Context, request GetInstructorCalendarRequestObject) (GetInstructorCalendarResponseObject, error)
+	// ListInstructorTimeOff Получить собственные блокировки
+	// (GET /instructor/time-off)
+	ListInstructorTimeOff(ctx context.Context, request ListInstructorTimeOffRequestObject) (ListInstructorTimeOffResponseObject, error)
+	// CreateInstructorTimeOff Создать блокировку
+	// (POST /instructor/time-off)
+	CreateInstructorTimeOff(ctx context.Context, request CreateInstructorTimeOffRequestObject) (CreateInstructorTimeOffResponseObject, error)
+	// DeleteInstructorTimeOff Удалить блокировку
+	// (DELETE /instructor/time-off/{id})
+	DeleteInstructorTimeOff(ctx context.Context, request DeleteInstructorTimeOffRequestObject) (DeleteInstructorTimeOffResponseObject, error)
+	// UpdateInstructorTimeOff Заменить интервал и причину блокировки
+	// (PUT /instructor/time-off/{id})
+	UpdateInstructorTimeOff(ctx context.Context, request UpdateInstructorTimeOffRequestObject) (UpdateInstructorTimeOffResponseObject, error)
 	// ListInstructors Получить список всех инструкторов
 	// (GET /instructors)
 	ListInstructors(ctx context.Context, request ListInstructorsRequestObject) (ListInstructorsResponseObject, error)
@@ -1360,6 +1908,120 @@ func (sh *strictHandler) GetInstructorCalendar(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetInstructorCalendarResponseObject); ok {
 		if err := validResponse.VisitGetInstructorCalendarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListInstructorTimeOff operation middleware
+func (sh *strictHandler) ListInstructorTimeOff(w http.ResponseWriter, r *http.Request) {
+	var request ListInstructorTimeOffRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListInstructorTimeOff(ctx, request.(ListInstructorTimeOffRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListInstructorTimeOff")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListInstructorTimeOffResponseObject); ok {
+		if err := validResponse.VisitListInstructorTimeOffResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateInstructorTimeOff operation middleware
+func (sh *strictHandler) CreateInstructorTimeOff(w http.ResponseWriter, r *http.Request) {
+	var request CreateInstructorTimeOffRequestObject
+
+	var body CreateInstructorTimeOffJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreateInstructorTimeOff(ctx, request.(CreateInstructorTimeOffRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateInstructorTimeOff")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateInstructorTimeOffResponseObject); ok {
+		if err := validResponse.VisitCreateInstructorTimeOffResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteInstructorTimeOff operation middleware
+func (sh *strictHandler) DeleteInstructorTimeOff(w http.ResponseWriter, r *http.Request, id AdminId) {
+	var request DeleteInstructorTimeOffRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteInstructorTimeOff(ctx, request.(DeleteInstructorTimeOffRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteInstructorTimeOff")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteInstructorTimeOffResponseObject); ok {
+		if err := validResponse.VisitDeleteInstructorTimeOffResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateInstructorTimeOff operation middleware
+func (sh *strictHandler) UpdateInstructorTimeOff(w http.ResponseWriter, r *http.Request, id AdminId) {
+	var request UpdateInstructorTimeOffRequestObject
+
+	request.Id = id
+
+	var body UpdateInstructorTimeOffJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateInstructorTimeOff(ctx, request.(UpdateInstructorTimeOffRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateInstructorTimeOff")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateInstructorTimeOffResponseObject); ok {
+		if err := validResponse.VisitUpdateInstructorTimeOffResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

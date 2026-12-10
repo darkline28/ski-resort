@@ -113,6 +113,9 @@ func (r *PostgresRepository) GetBookedIntervals(ctx context.Context, instructorI
           AND starts_at < $3
           AND ends_at > $2
           AND status IN ('confirmed', 'completed', 'no_show')
+        UNION ALL
+        SELECT starts_at, ends_at FROM instructor_time_off
+        WHERE instructor_id = $1 AND starts_at < $3 AND ends_at > $2
         ORDER BY starts_at`
 
 	startOfDay := date

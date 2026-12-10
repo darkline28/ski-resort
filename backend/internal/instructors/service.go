@@ -11,6 +11,9 @@ import (
 )
 
 type InstructorRepository interface {
+	GetTimeOff(ctx context.Context, userID int) ([]TimeOff, error)
+	SaveTimeOff(ctx context.Context, instructorID, id int, block TimeOff) (TimeOff, error)
+	DeleteTimeOff(ctx context.Context, userID, id int) error
 	GetCalendar(ctx context.Context, instructorID int, start, end time.Time) (Calendar, error)
 	ListInstructors(ctx context.Context) ([]Instructor, error)
 	GetInstructorByID(ctx context.Context, id int) (Instructor, error)

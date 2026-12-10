@@ -33,6 +33,7 @@ func (h *Handler) GetInstructorCalendar(ctx context.Context, request api.GetInst
 	result := api.InstructorCalendar{
 		Schedules: make([]api.AdminSchedule, 0, len(calendar.Schedules)),
 		Bookings:  make([]api.AdminInstructorBooking, 0, len(calendar.Bookings)),
+		TimeOff:   make([]api.InstructorTimeOff, 0, len(calendar.TimeOff)),
 		Free:      make([]api.InstructorCalendarInterval, 0, len(calendar.Free)),
 	}
 	for _, interval := range calendar.Schedules {
@@ -40,6 +41,9 @@ func (h *Handler) GetInstructorCalendar(ctx context.Context, request api.GetInst
 	}
 	for _, booking := range calendar.Bookings {
 		result.Bookings = append(result.Bookings, api.AdminInstructorBooking{Id: booking.ID, ClientName: booking.ClientName, ServiceName: booking.ServiceName, StartsAt: booking.StartsAt, EndsAt: booking.EndsAt, Status: api.AdminLessonStatus(booking.Status)})
+	}
+	for _, block := range calendar.TimeOff {
+		result.TimeOff = append(result.TimeOff, timeOffResponse(block))
 	}
 	for _, interval := range calendar.Free {
 		result.Free = append(result.Free, api.InstructorCalendarInterval{StartsAt: interval.StartsAt, EndsAt: interval.EndsAt})

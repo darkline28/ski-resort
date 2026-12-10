@@ -433,6 +433,15 @@ func (r *PostgresRepository) CreateInstructorSchedule(ctx context.Context, instr
 }
 
 func (r *PostgresRepository) UpdateInstructorSchedule(ctx context.Context, instructorID, scheduleID int, params UpdateScheduleParams) (*InstructorSchedule, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(82416311)"); err != nil {
+		return nil, err
+	}
+
 	query := `
 		UPDATE instructor_schedules s
 		SET starts_at = COALESCE($3, s.starts_at),
@@ -451,14 +460,19 @@ func (r *PostgresRepository) UpdateInstructorSchedule(ctx context.Context, instr
 			        OR lb.ends_at > COALESCE($4, s.ends_at)
 			    )
 		  )
+		AND NOT EXISTS (
+		  SELECT 1 FROM instructor_time_off t
+		  WHERE t.instructor_id = s.instructor_id AND t.starts_at >= s.starts_at AND t.ends_at <= s.ends_at
+		  AND (t.starts_at < COALESCE($3, s.starts_at) OR t.ends_at > COALESCE($4, s.ends_at))
+	  )
 		RETURNING s.id, s.starts_at, s.ends_at
 	`
 
 	var schedule InstructorSchedule
-	err := r.pool.QueryRow(ctx, query, scheduleID, instructorID, params.StartsAt, params.EndsAt).Scan(&schedule.ID, &schedule.StartsAt, &schedule.EndsAt)
+	err = tx.QueryRow(ctx, query, scheduleID, instructorID, params.StartsAt, params.EndsAt).Scan(&schedule.ID, &schedule.StartsAt, &schedule.EndsAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		var exists bool
-		checkErr := r.pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM instructor_schedules WHERE id = $1 AND instructor_id = $2)", scheduleID, instructorID).Scan(&exists)
+		checkErr := tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM instructor_schedules WHERE id = $1 AND instructor_id = $2)", scheduleID, instructorID).Scan(&exists)
 		if checkErr != nil {
 			return nil, fmt.Errorf("check instructor schedule: %w", checkErr)
 		}
@@ -471,10 +485,19 @@ func (r *PostgresRepository) UpdateInstructorSchedule(ctx context.Context, instr
 		return nil, fmt.Errorf("update instructor schedule: %w", dbError(err))
 	}
 
-	return &schedule, nil
+	return &schedule, tx.Commit(ctx)
 }
 
 func (r *PostgresRepository) DeleteInstructorSchedule(ctx context.Context, instructorID, scheduleID int) error {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(82416311)"); err != nil {
+		return err
+	}
+
 	query := `
 		DELETE FROM instructor_schedules s
 		WHERE s.id = $1
@@ -487,18 +510,22 @@ func (r *PostgresRepository) DeleteInstructorSchedule(ctx context.Context, instr
 			    AND lb.starts_at >= s.starts_at
 			    AND lb.ends_at <= s.ends_at
 		  )
+	  AND NOT EXISTS (
+		  SELECT 1 FROM instructor_time_off t
+		  WHERE t.instructor_id = s.instructor_id AND t.starts_at >= s.starts_at AND t.ends_at <= s.ends_at
+	  )
 	`
 
-	tag, err := r.pool.Exec(ctx, query, scheduleID, instructorID)
+	tag, err := tx.Exec(ctx, query, scheduleID, instructorID)
 	if err != nil {
 		return fmt.Errorf("delete instructor schedule: %w", dbError(err))
 	}
 	if tag.RowsAffected() > 0 {
-		return nil
+		return tx.Commit(ctx)
 	}
 
 	var exists bool
-	err = r.pool.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM instructor_schedules WHERE id = $1 AND instructor_id = $2)", scheduleID, instructorID).Scan(&exists)
+	err = tx.QueryRow(ctx, "SELECT EXISTS(SELECT 1 FROM instructor_schedules WHERE id = $1 AND instructor_id = $2)", scheduleID, instructorID).Scan(&exists)
 	if err != nil {
 		return fmt.Errorf("check instructor schedule: %w", err)
 	}

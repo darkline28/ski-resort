@@ -5,6 +5,87 @@ info:
   version: 1.0.0
 
 paths:
+  /instructor/time-off:
+    get:
+      tags: [Instructor]
+      operationId: ListInstructorTimeOff
+      summary: Получить собственные блокировки
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Операция выполнена
+          content:
+            application/json:
+              schema: {type: array, items: {$ref: '#/components/schemas/InstructorTimeOff'}}
+        '400': {$ref: '#/components/responses/AdminBadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '403': {$ref: '#/components/responses/AdminForbidden'}
+        '404': {$ref: '#/components/responses/AdminNotFound'}
+        '409': {$ref: '#/components/responses/AdminConflict'}
+        '500': {$ref: '#/components/responses/AdminInternalError'}
+    post:
+      tags: [Instructor]
+      operationId: CreateInstructorTimeOff
+      summary: Создать блокировку
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InstructorTimeOffInput'}
+      responses:
+        '201':
+          description: Операция выполнена
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InstructorTimeOff'}
+        '400': {$ref: '#/components/responses/AdminBadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '403': {$ref: '#/components/responses/AdminForbidden'}
+        '404': {$ref: '#/components/responses/AdminNotFound'}
+        '409': {$ref: '#/components/responses/AdminConflict'}
+        '500': {$ref: '#/components/responses/AdminInternalError'}
+
+  /instructor/time-off/{id}:
+    parameters:
+      - $ref: '#/components/parameters/AdminId'
+    put:
+      tags: [Instructor]
+      operationId: UpdateInstructorTimeOff
+      summary: Заменить интервал и причину блокировки
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/InstructorTimeOffInput'}
+      responses:
+        '200':
+          description: Операция выполнена
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InstructorTimeOff'}
+        '400': {$ref: '#/components/responses/AdminBadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '403': {$ref: '#/components/responses/AdminForbidden'}
+        '404': {$ref: '#/components/responses/AdminNotFound'}
+        '409': {$ref: '#/components/responses/AdminConflict'}
+        '500': {$ref: '#/components/responses/AdminInternalError'}
+    delete:
+      tags: [Instructor]
+      operationId: DeleteInstructorTimeOff
+      summary: Удалить блокировку
+      security: [{bearerAuth: []}]
+      responses:
+        '204':
+          description: Операция выполнена
+        '400': {$ref: '#/components/responses/AdminBadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '403': {$ref: '#/components/responses/AdminForbidden'}
+        '404': {$ref: '#/components/responses/AdminNotFound'}
+        '409': {$ref: '#/components/responses/AdminConflict'}
+        '500': {$ref: '#/components/responses/AdminInternalError'}
+
   /instructor/calendar:
     get:
       tags: [Instructor]
@@ -2252,9 +2333,25 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    InstructorTimeOff:
+      type: object
+      required: [id, starts_at, ends_at]
+      properties:
+        id: {type: integer}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        reason: {type: string, maxLength: 500}
+    InstructorTimeOffInput:
+      type: object
+      required: [starts_at, ends_at]
+      properties:
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        reason: {type: string, maxLength: 500}
+
     InstructorCalendar:
       type: object
-      required: [schedules, bookings, free]
+      required: [schedules, bookings, free, time_off]
       properties:
         schedules:
           type: array
@@ -2265,6 +2362,9 @@ components:
         free:
           type: array
           items: {$ref: '#/components/schemas/InstructorCalendarInterval'}
+        time_off:
+          type: array
+          items: {$ref: '#/components/schemas/InstructorTimeOff'}
     InstructorCalendarInterval:
       type: object
       required: [starts_at, ends_at]

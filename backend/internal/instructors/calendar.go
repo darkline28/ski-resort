@@ -3,6 +3,7 @@ package instructors
 import (
 	"context"
 	"errors"
+	"sort"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -12,6 +13,7 @@ var ErrInvalidCalendarRange = errors.New("invalid calendar range")
 
 type Calendar struct {
 	Schedules []InstructorSchedule
+	TimeOff   []TimeOff
 	Bookings  []InstructorBooking
 	Free      []AvailableSlot
 }
@@ -51,6 +53,10 @@ func (s *InstructorService) GetCalendar(ctx context.Context, userID int, from, t
 			busy = append(busy, BookedInterval{StartsAt: booking.StartsAt, EndsAt: booking.EndsAt})
 		}
 	}
+	for _, block := range calendar.TimeOff {
+		busy = append(busy, BookedInterval{StartsAt: block.StartsAt, EndsAt: block.EndsAt})
+	}
+	sort.Slice(busy, func(i, j int) bool { return busy[i].StartsAt.Before(busy[j].StartsAt) })
 	calendar.Free = calendarFree(calendar.Schedules, busy)
 	return calendar, nil
 }
@@ -81,15 +87,18 @@ func calendarFree(schedules []InstructorSchedule, busy []BookedInterval) []Avail
 func (r *PostgresRepository) GetCalendar(ctx context.Context, instructorID int, start, end time.Time) (Calendar, error) {
 	query := `
 		SELECT 'schedule' AS kind, id, greatest(starts_at, $2) AS starts_at, least(ends_at, $3),
-		       '' AS client_name, '' AS service_name, '' AS status
+		       '' AS client_name, '' AS service_name, '' AS status, NULL::text AS reason
 		FROM instructor_schedules
 		WHERE instructor_id = $1 AND starts_at < $3 AND ends_at > $2
 		UNION ALL
-		SELECT 'booking', b.id, b.starts_at, b.ends_at, u.name, s.name, b.status
+		SELECT 'booking', b.id, b.starts_at, b.ends_at, u.name, s.name, b.status, NULL::text
 		FROM lesson_bookings b
 		JOIN users u ON u.id = b.user_id
 		JOIN services s ON s.id = b.service_id
 		WHERE b.instructor_id = $1 AND b.starts_at < $3 AND b.ends_at > $2
+		UNION ALL
+		SELECT 'time_off', id, starts_at, ends_at, '', '', '', reason FROM instructor_time_off
+		WHERE instructor_id = $1 AND starts_at < $3 AND ends_at > $2
 		ORDER BY starts_at, id
 	`
 	rows, err := r.pool.Query(ctx, query, instructorID, start, end)
@@ -98,15 +107,18 @@ func (r *PostgresRepository) GetCalendar(ctx context.Context, instructorID int, 
 	}
 	defer rows.Close()
 
-	result := Calendar{Schedules: []InstructorSchedule{}, Bookings: []InstructorBooking{}}
+	result := Calendar{Schedules: []InstructorSchedule{}, Bookings: []InstructorBooking{}, TimeOff: []TimeOff{}}
 	for rows.Next() {
 		var kind string
 		var b InstructorBooking
-		if err := rows.Scan(&kind, &b.ID, &b.StartsAt, &b.EndsAt, &b.ClientName, &b.ServiceName, &b.Status); err != nil {
+		var reason *string
+		if err := rows.Scan(&kind, &b.ID, &b.StartsAt, &b.EndsAt, &b.ClientName, &b.ServiceName, &b.Status, &reason); err != nil {
 			return Calendar{}, err
 		}
 		if kind == "schedule" {
 			result.Schedules = append(result.Schedules, InstructorSchedule{ID: b.ID, StartsAt: b.StartsAt, EndsAt: b.EndsAt})
+		} else if kind == "time_off" {
+			result.TimeOff = append(result.TimeOff, TimeOff{ID: b.ID, StartsAt: b.StartsAt, EndsAt: b.EndsAt, Reason: reason})
 		} else {
 			result.Bookings = append(result.Bookings, b)
 		}

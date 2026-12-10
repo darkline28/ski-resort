@@ -133,6 +133,9 @@ func (s *Service) CreateLessonBooking(ctx context.Context, userID, instructorID,
 	// Создаём бронирование
 	booking, err := s.repo.CreateLessonBooking(ctx, params)
 	if err != nil {
+		if errors.Is(err, ErrInstructorNotAvailable) {
+			return LessonBooking{}, ErrInstructorNotAvailable
+		}
 		var pgErr *pgconn.PgError
 
 		if errors.As(err, &pgErr) && pgErr.Code == "23P01" {
