@@ -5,6 +5,34 @@ info:
   version: 1.0.0
 
 paths:
+  /instructor/calendar:
+    get:
+      tags: [Instructor]
+      operationId: GetInstructorCalendar
+      summary: Получить собственный календарь инструктора
+      description: Обе даты включены. Границы дней определяются по Europe/Moscow. Максимум 366 дней.
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: date_from
+          in: query
+          required: true
+          schema: {type: string, format: date}
+        - name: date_to
+          in: query
+          required: true
+          schema: {type: string, format: date}
+      responses:
+        '200':
+          description: Календарь
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/InstructorCalendar'}
+        '400': {$ref: '#/components/responses/AdminBadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '403': {$ref: '#/components/responses/AdminForbidden'}
+        '404': {$ref: '#/components/responses/AdminNotFound'}
+        '500': {$ref: '#/components/responses/AdminInternalError'}
+
   /auth/register:
     post:
       tags:
@@ -2224,6 +2252,26 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    InstructorCalendar:
+      type: object
+      required: [schedules, bookings, free]
+      properties:
+        schedules:
+          type: array
+          items: {$ref: '#/components/schemas/AdminSchedule'}
+        bookings:
+          type: array
+          items: {$ref: '#/components/schemas/AdminInstructorBooking'}
+        free:
+          type: array
+          items: {$ref: '#/components/schemas/InstructorCalendarInterval'}
+    InstructorCalendarInterval:
+      type: object
+      required: [starts_at, ends_at]
+      properties:
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+
     UpdateProfileRequest:
       type: object
       minProperties: 1

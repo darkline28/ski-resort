@@ -97,6 +97,13 @@ type AdminInstructorBooking struct {
 // AdminLessonStatus defines model for AdminLessonStatus.
 type AdminLessonStatus string
 
+// AdminSchedule defines model for AdminSchedule.
+type AdminSchedule struct {
+	EndsAt   time.Time `json:"ends_at"`
+	Id       int       `json:"id"`
+	StartsAt time.Time `json:"starts_at"`
+}
+
 // AvailableSlot defines model for AvailableSlot.
 type AvailableSlot struct {
 	EndsAt   time.Time `json:"ends_at"`
@@ -127,6 +134,19 @@ type InstructorBooking struct {
 
 // InstructorBookingStatus defines model for InstructorBooking.Status.
 type InstructorBookingStatus string
+
+// InstructorCalendar defines model for InstructorCalendar.
+type InstructorCalendar struct {
+	Bookings  []AdminInstructorBooking     `json:"bookings"`
+	Free      []InstructorCalendarInterval `json:"free"`
+	Schedules []AdminSchedule              `json:"schedules"`
+}
+
+// InstructorCalendarInterval defines model for InstructorCalendarInterval.
+type InstructorCalendarInterval struct {
+	EndsAt   time.Time `json:"ends_at"`
+	StartsAt time.Time `json:"starts_at"`
+}
 
 // InstructorSchedule defines model for InstructorSchedule.
 type InstructorSchedule struct {
@@ -185,6 +205,12 @@ type AdminNotFound = Error
 // AdminUnauthorized defines model for AdminUnauthorized.
 type AdminUnauthorized = Error
 
+// GetInstructorCalendarParams defines parameters for GetInstructorCalendar.
+type GetInstructorCalendarParams struct {
+	DateFrom openapi_types.Date `form:"date_from" json:"date_from"`
+	DateTo   openapi_types.Date `form:"date_to" json:"date_to"`
+}
+
 // GetMyInstructorBookingsParams defines parameters for GetMyInstructorBookings.
 type GetMyInstructorBookingsParams struct {
 	Date *openapi_types.Date `form:"date,omitempty" json:"date,omitempty"`
@@ -217,6 +243,9 @@ type UpdateInstructorBookingStatusJSONRequestBody UpdateInstructorBookingStatusJ
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetInstructorCalendar Получить собственный календарь инструктора
+	// (GET /instructor/calendar)
+	GetInstructorCalendar(w http.ResponseWriter, r *http.Request, params GetInstructorCalendarParams)
 	// ListInstructors Получить список всех инструкторов
 	// (GET /instructors)
 	ListInstructors(w http.ResponseWriter, r *http.Request)
@@ -248,6 +277,52 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetInstructorCalendar operation middleware
+func (siw *ServerInterfaceWrapper) GetInstructorCalendar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetInstructorCalendarParams
+
+	// ------------- Required query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInstructorCalendar(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListInstructors operation middleware
 func (siw *ServerInterfaceWrapper) ListInstructors(w http.ResponseWriter, r *http.Request) {
@@ -591,6 +666,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/instructor/calendar", wrapper.GetInstructorCalendar)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/instructors", wrapper.ListInstructors)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/instructors/{id}", wrapper.GetInstructorByID)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/instructors/{id}/schedule", wrapper.GetInstructorScheduleByID)
@@ -613,6 +689,98 @@ type AdminInternalErrorJSONResponse Error
 type AdminNotFoundJSONResponse Error
 
 type AdminUnauthorizedJSONResponse Error
+
+type GetInstructorCalendarRequestObject struct {
+	Params GetInstructorCalendarParams
+}
+
+type GetInstructorCalendarResponseObject interface {
+	VisitGetInstructorCalendarResponse(w http.ResponseWriter) error
+}
+
+type GetInstructorCalendar200JSONResponse InstructorCalendar
+
+func (response GetInstructorCalendar200JSONResponse) VisitGetInstructorCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInstructorCalendar400JSONResponse struct{ AdminBadRequestJSONResponse }
+
+func (response GetInstructorCalendar400JSONResponse) VisitGetInstructorCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInstructorCalendar401JSONResponse struct{ AdminUnauthorizedJSONResponse }
+
+func (response GetInstructorCalendar401JSONResponse) VisitGetInstructorCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInstructorCalendar403JSONResponse struct{ AdminForbiddenJSONResponse }
+
+func (response GetInstructorCalendar403JSONResponse) VisitGetInstructorCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInstructorCalendar404JSONResponse struct{ AdminNotFoundJSONResponse }
+
+func (response GetInstructorCalendar404JSONResponse) VisitGetInstructorCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInstructorCalendar500JSONResponse struct{ AdminInternalErrorJSONResponse }
+
+func (response GetInstructorCalendar500JSONResponse) VisitGetInstructorCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type ListInstructorsRequestObject struct {
 }
@@ -1108,6 +1276,9 @@ func (response GetInstructorServices500JSONResponse) VisitGetInstructorServicesR
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetInstructorCalendar Получить собственный календарь инструктора
+	// (GET /instructor/calendar)
+	GetInstructorCalendar(ctx context.Context, request GetInstructorCalendarRequestObject) (GetInstructorCalendarResponseObject, error)
 	// ListInstructors Получить список всех инструкторов
 	// (GET /instructors)
 	ListInstructors(ctx context.Context, request ListInstructorsRequestObject) (ListInstructorsResponseObject, error)
@@ -1168,6 +1339,32 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetInstructorCalendar operation middleware
+func (sh *strictHandler) GetInstructorCalendar(w http.ResponseWriter, r *http.Request, params GetInstructorCalendarParams) {
+	var request GetInstructorCalendarRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetInstructorCalendar(ctx, request.(GetInstructorCalendarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetInstructorCalendar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetInstructorCalendarResponseObject); ok {
+		if err := validResponse.VisitGetInstructorCalendarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListInstructors operation middleware

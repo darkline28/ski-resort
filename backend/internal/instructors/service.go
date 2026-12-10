@@ -11,6 +11,7 @@ import (
 )
 
 type InstructorRepository interface {
+	GetCalendar(ctx context.Context, instructorID int, start, end time.Time) (Calendar, error)
 	ListInstructors(ctx context.Context) ([]Instructor, error)
 	GetInstructorByID(ctx context.Context, id int) (Instructor, error)
 	GetInstructorScheduleByID(ctx context.Context, instructorID int, date time.Time) ([]InstructorSchedule, error)
