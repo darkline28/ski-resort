@@ -15,6 +15,7 @@ export interface Lesson {
   title: string;
   description: string;
   category: LessonCategory;
+  isIndividual?: boolean;
   price: number;
   durationMin: number;
   imageUrl?: string | null;
@@ -31,11 +32,14 @@ export type EquipmentCategory =
   | 'goggles'
   | 'kit' | (string & {});
 
+export type EquipmentSport = 'ski' | 'snowboard' | 'universal';
+
 export interface Equipment {
   id: number;
   title: string;
   description: string;
   category: EquipmentCategory;
+  sportType: EquipmentSport;
   pricePerHour: number;
   stock: number;
   imageUrl?: string | null;
