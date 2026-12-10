@@ -1,7 +1,6 @@
-
 <script setup lang="ts">
-import { ref, watch } from 'vue';
-import { catalogApi, adminApi } from '@/api';
+import { computed, ref, watch } from 'vue';
+import { catalogApi, adminApi, type RentalConflict } from '@/api';
 import AdminEntities from '@/components/AdminEntities.vue';
 import AdminInstructors from '@/components/AdminInstructors.vue';
 import AdminDashboard from '@/components/AdminDashboard.vue';
@@ -33,16 +32,18 @@ const bookingType = ref<BookingType>('lesson');
 const updating = ref(false);
 const now = useCurrentTime();
 const rentalView = ref<'all' | 'overdue'>('all');
-const isOverdue = (booking: Booking) => booking.status === 'issued' && Date.parse(booking.end) <= now.value;
-function conflictingRentals(booking: Booking): Booking[] {
-  if (!isOverdue(booking)) return [];
-  return bookings.value.filter(next =>
-    (next.status === 'confirmed' || next.status === 'pending') &&
-    Date.parse(next.end) > now.value &&
-    (next.equipmentUnitIds ?? []).some(id => booking.equipmentUnitIds?.includes(id))
-  );
+const overdueIds = ref(new Set<number>());
+const conflicts = ref<RentalConflict[]>([]);
+const isOverdue = (booking: Booking) => booking.type === 'rental' && overdueIds.value.has(booking.id);
+const visibleBookings = computed(() => bookings.value.filter(booking =>
+  booking.type !== 'rental' || rentalView.value === 'all' || isOverdue(booking)
+));
+function conflictingRentals(booking: Booking) {
+  return booking.type === 'rental'
+    ? conflicts.value.filter(conflict => conflict.issued_booking_id === booking.id)
+    : [];
 }
-function dateTime(value: string) {
+ function dateTime(value: string) {
   return new Date(value).toLocaleString('ru-RU', {timeZone:'Europe/Moscow'});
 }
 function transitions(b: Booking): BookingStatus[] {
@@ -71,8 +72,17 @@ async function load() {
 
   try {
     if (tab.value === 'bookings') {
-      const result = await adminApi.bookings(bookingType.value);
-      if (version === loadVersion) bookings.value = result;
+      const type = bookingType.value;
+      const [result, overdue, rentalConflicts] = await Promise.all([
+        adminApi.bookings(type),
+        type === 'rental' ? adminApi.overdueRentals() : [],
+        type === 'rental' ? adminApi.rentalConflicts() : [],
+      ]);
+      if (version === loadVersion) {
+        bookings.value = result;
+        overdueIds.value = new Set(overdue.map(booking => booking.id));
+        conflicts.value = rentalConflicts;
+      }
     }
     if (tab.value === 'lessons') {
       lessons.value = await adminApi.services();
@@ -122,15 +132,17 @@ watch([tab,bookingType], load, { immediate: true });
         <label v-if="bookingType === 'rental'">Показать<select v-model="rentalView" class="field"><option value="all">Все аренды</option><option value="overdue">Просроченные</option></select></label>
         <p v-if="loading">Загрузка...</p>
         <p v-else-if="error" class="state-error">{{error}} <button class="btn btn--outline" @click="load">Повторить</button></p>
-        <p v-else-if="!bookings.some(b => bookingType !== 'rental' || rentalView === 'all' || isOverdue(b))">Записей нет.</p>
-        <div v-for="b in (!loading && !error ? bookings.filter(b => bookingType !== 'rental' || rentalView === 'all' || isOverdue(b)) : [])" :key="b.id" class="booking-line">
+        <p v-else-if="!visibleBookings.length">Записей нет.</p>
+        <div v-for="b in (!loading && !error ? visibleBookings : [])" :key="b.id" class="booking-line">
           <div>
             <b>{{b.title}}</b>
             <p>{{b.clientName}} · {{dateTime(b.start)}} — {{dateTime(b.end)}} (МСК) · {{labels[b.status]}} · {{b.total}} ₽</p>
             <p v-if="b.issuedAt">Фактическая выдача {{dateTime(b.issuedAt)}}</p>
             <p v-if="b.returnedAt">Фактический возврат {{dateTime(b.returnedAt)}}</p>
             <p v-if="b.type === 'rental' && isOverdue(b)" class="state-error">Возврат просрочен</p>
-            <p v-for="next in conflictingRentals(b)" :key="next.id" class="state-error">Конфликт с бронью №{{next.id}} · {{dateTime(next.start)}} · {{next.clientName}}</p>
+            <p v-for="conflict in conflictingRentals(b)" :key="conflict.blocked_booking_id + '-' + conflict.equipment_unit_id" class="state-error">
+              Конфликт с бронью №{{ conflict.blocked_booking_id }} · экземпляр №{{ conflict.equipment_unit_id }} · {{ dateTime(conflict.blocked_starts_at) }} (МСК)
+            </p>
           </div>
           <div><button v-for="s in transitions(b)" :key="s" class="btn btn--outline btn--sm" :disabled="updating" @click="update(b,s)">{{labels[s]}}</button></div>
         </div>
