@@ -4,6 +4,7 @@ type Equipment struct {
 	ID           int
 	Name         string
 	Category     string
+	SportType    string
 	PricePerHour int
 	Quantity     int
 	Description  *string

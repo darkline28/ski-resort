@@ -2564,6 +2564,7 @@ components:
         - id
         - name
         - category
+        - sport_type
         - price_per_hour
         - quantity
       properties:
@@ -2573,6 +2574,9 @@ components:
           type: string
         category:
           type: string
+        sport_type:
+          type: string
+          enum: [ski, snowboard, universal]
         price_per_hour:
           type: integer
         quantity:

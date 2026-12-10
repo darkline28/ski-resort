@@ -17,7 +17,7 @@ func NewPostgresRepository(pool *pgxpool.Pool) *PostgresRepository {
 }
 
 func (r *PostgresRepository) ListEquipment(ctx context.Context, category *string) ([]Equipment, error) {
-	query := `SELECT e.id, e.name, e.description, e.image_url, e.price_per_hour, c.name AS category, COUNT(eu.id) AS quantity FROM equipment e
+	query := `SELECT e.id, e.name, e.description, e.image_url, e.price_per_hour, c.name AS category, e.sport_type, COUNT(eu.id) AS quantity FROM equipment e
 				LEFT JOIN equipment_categories c
 				ON e.category_id = c.id
 				LEFT JOIN equipment_units eu
@@ -36,7 +36,7 @@ func (r *PostgresRepository) ListEquipment(ctx context.Context, category *string
 
 	for rows.Next() {
 		var equipment Equipment
-		err := rows.Scan(&equipment.ID, &equipment.Name, &equipment.Description, &equipment.ImageURL, &equipment.PricePerHour, &equipment.Category, &equipment.Quantity)
+		err := rows.Scan(&equipment.ID, &equipment.Name, &equipment.Description, &equipment.ImageURL, &equipment.PricePerHour, &equipment.Category, &equipment.SportType, &equipment.Quantity)
 		if err != nil {
 			return nil, err
 		}
@@ -52,7 +52,7 @@ func (r *PostgresRepository) ListEquipment(ctx context.Context, category *string
 var ErrEquipmentNotFound = errors.New("id not found")
 
 func (r *PostgresRepository) GetEquipmentByID(ctx context.Context, id int) (Equipment, error) {
-	query := `SELECT e.id, c.name AS category, e.name, e.description, e.image_url, e.price_per_hour, COUNT(eu.id) AS quantity
+	query := `SELECT e.id, c.name AS category, e.name, e.description, e.image_url, e.price_per_hour, e.sport_type, COUNT(eu.id) AS quantity
 			FROM equipment e
 			LEFT JOIN equipment_categories c
 			ON e.category_id = c.id
@@ -64,7 +64,7 @@ func (r *PostgresRepository) GetEquipmentByID(ctx context.Context, id int) (Equi
 	row := r.pool.QueryRow(ctx, query, id)
 
 	var equipment Equipment
-	err := row.Scan(&equipment.ID, &equipment.Category, &equipment.Name, &equipment.Description, &equipment.ImageURL, &equipment.PricePerHour, &equipment.Quantity)
+	err := row.Scan(&equipment.ID, &equipment.Category, &equipment.Name, &equipment.Description, &equipment.ImageURL, &equipment.PricePerHour, &equipment.SportType, &equipment.Quantity)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Equipment{}, ErrEquipmentNotFound

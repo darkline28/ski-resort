@@ -16,6 +16,27 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for EquipmentSportType.
+const (
+	EquipmentSportTypeSki       EquipmentSportType = "ski"
+	EquipmentSportTypeSnowboard EquipmentSportType = "snowboard"
+	EquipmentSportTypeUniversal EquipmentSportType = "universal"
+)
+
+// Valid indicates whether the value is a known member of the EquipmentSportType enum.
+func (e EquipmentSportType) Valid() bool {
+	switch e {
+	case EquipmentSportTypeSki:
+		return true
+	case EquipmentSportTypeSnowboard:
+		return true
+	case EquipmentSportTypeUniversal:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EquipmentSetAgeGroup.
 const (
 	EquipmentSetAgeGroupAdult EquipmentSetAgeGroup = "adult"
@@ -90,14 +111,18 @@ func (e EquipmentSetDetailSportType) Valid() bool {
 
 // Equipment defines model for Equipment.
 type Equipment struct {
-	Category     string  `json:"category"`
-	Description  *string `json:"description,omitempty"`
-	Id           int     `json:"id"`
-	ImageUrl     *string `json:"image_url,omitempty"`
-	Name         string  `json:"name"`
-	PricePerHour int     `json:"price_per_hour"`
-	Quantity     int     `json:"quantity"`
+	Category     string             `json:"category"`
+	Description  *string            `json:"description,omitempty"`
+	Id           int                `json:"id"`
+	ImageUrl     *string            `json:"image_url,omitempty"`
+	Name         string             `json:"name"`
+	PricePerHour int                `json:"price_per_hour"`
+	Quantity     int                `json:"quantity"`
+	SportType    EquipmentSportType `json:"sport_type"`
 }
+
+// EquipmentSportType defines model for Equipment.SportType.
+type EquipmentSportType string
 
 // EquipmentCategory defines model for EquipmentCategory.
 type EquipmentCategory struct {
