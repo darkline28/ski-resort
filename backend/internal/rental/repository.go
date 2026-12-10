@@ -36,9 +36,22 @@ var (
 	ErrRentalCannotCancel   = errors.New("rental cannot be cancelled")
 )
 
+const availableUnitCondition = `
+	eu.status = 'available'
+	AND NOT EXISTS (
+		SELECT 1
+		FROM equipment_booking_items ebi
+		JOIN equipment_bookings eb ON eb.id = ebi.booking_id
+		WHERE ebi.equipment_unit_id = eu.id
+		  AND (
+			(eb.status = 'issued' AND eb.ends_at < statement_timestamp())
+			OR (eb.status IN ('pending', 'confirmed', 'issued') AND eb.starts_at < $2 AND eb.ends_at > $1)
+		  )
+	)
+`
+
 // Выбираем свободные экземпляры и блокируем их до конца транзакции.
-func (r *PostgresRepository) getAvailableUnits(ctx context.Context, tx pgx.Tx, equipmentID, categoryID *int,
-	size string, quantity int, startsAt, endsAt time.Time, excludedIDs []int, sportType *string) ([]rentalUnit, error) {
+func (r *PostgresRepository) getAvailableUnits(ctx context.Context, tx pgx.Tx, equipmentID, categoryID *int, size string, quantity int, startsAt, endsAt time.Time, excludedIDs []int, sportType *string) ([]rentalUnit, error) {
 	query := `
 		SELECT
 			eu.id,
@@ -48,30 +61,23 @@ func (r *PostgresRepository) getAvailableUnits(ctx context.Context, tx pgx.Tx, e
 			e.price_per_hour
 		FROM equipment_units eu
 		JOIN equipment e ON e.id = eu.equipment_id
-		WHERE eu.status = 'available'
-		  AND ($1::int IS NULL OR eu.equipment_id = $1)
-		  AND ($2::int IS NULL OR e.category_id = $2)
+		WHERE ` + availableUnitCondition + `
+		  AND ($3::int IS NULL OR eu.equipment_id = $3)
+		  AND ($4::int IS NULL OR e.category_id = $4)
 		  AND ($8::text IS NULL OR e.sport_type IN ($8, 'universal'))
-		  AND eu.size = $3
-		  AND NOT (eu.id = ANY($4::int[]))
-		  AND NOT EXISTS (
-		      SELECT 1
-		      FROM equipment_booking_items ebi
-		      JOIN equipment_bookings eb ON eb.id = ebi.booking_id
-		      WHERE ebi.equipment_unit_id = eu.id
-		        AND eb.status IN ('pending', 'confirmed', 'issued')
-		        AND eb.starts_at < $6
-		        AND eb.ends_at > $5
-		  )
-		ORDER BY eu.id
+		  AND eu.size = $5
+		  AND NOT (eu.id = ANY($6::int[]))
+		ORDER BY EXISTS (
+		    SELECT 1
+		    FROM equipment_booking_items ebi
+		    JOIN equipment_bookings eb ON eb.id = ebi.booking_id
+		    WHERE ebi.equipment_unit_id = eu.id AND eb.status = 'issued'
+		), eu.id
 		LIMIT $7
 		FOR UPDATE OF eu
 	`
 
-	rows, err := tx.Query(ctx, query,
-		equipmentID, categoryID, size, excludedIDs,
-		startsAt, endsAt, quantity, sportType,
-	)
+	rows, err := tx.Query(ctx, query, startsAt, endsAt, equipmentID, categoryID, size, excludedIDs, quantity, sportType)
 	if err != nil {
 		return nil, err
 	}
@@ -124,18 +130,7 @@ func (r *PostgresRepository) GetEquipmentAvailability(ctx context.Context, start
 		SELECT
 			eu.equipment_id,
 			eu.size,
-			COUNT(*) FILTER (
-				WHERE eu.status = 'available'
-				  AND NOT EXISTS (
-				      SELECT 1
-				      FROM equipment_booking_items ebi
-				      JOIN equipment_bookings eb ON eb.id = ebi.booking_id
-				      WHERE ebi.equipment_unit_id = eu.id
-				        AND eb.status IN ('pending', 'confirmed', 'issued')
-				        AND eb.starts_at < $2
-				        AND eb.ends_at > $1
-				  )
-			) AS available_quantity
+			COUNT(*) FILTER (WHERE ` + availableUnitCondition + `) AS available_quantity
 		FROM equipment_units eu
 		WHERE ($3::int IS NULL OR eu.equipment_id = $3)
 		GROUP BY eu.equipment_id, eu.size
@@ -558,6 +553,10 @@ func (r *PostgresRepository) CancelEquipmentBooking(ctx context.Context, booking
 	}
 	defer tx.Rollback(ctx)
 
+	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(82416310)`); err != nil {
+		return EquipmentRental{}, err
+	}
+
 	var id int
 
 	err = tx.QueryRow(ctx, `
@@ -566,7 +565,7 @@ func (r *PostgresRepository) CancelEquipmentBooking(ctx context.Context, booking
 		WHERE id = $1
 		  AND user_id = $2
 		  AND status IN ('pending', 'confirmed')
-		  AND starts_at > NOW()
+		  AND starts_at > clock_timestamp()
 		RETURNING id`, bookingID, userID).Scan(&id)
 
 	if err != nil {

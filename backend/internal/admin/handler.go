@@ -722,6 +722,40 @@ func (h *Handler) GetAdminEquipmentBookings(ctx context.Context, request api.Get
 	return api.GetAdminEquipmentBookings200JSONResponse(result), nil
 }
 
+func (h *Handler) GetAdminOverdueRentals(ctx context.Context, request api.GetAdminOverdueRentalsRequestObject) (api.GetAdminOverdueRentalsResponseObject, error) {
+	if !isAdmin(ctx) {
+		return api.GetAdminOverdueRentals403JSONResponse{AdminForbiddenJSONResponse: api.AdminForbiddenJSONResponse{Error: "forbidden", Message: "Недостаточно прав"}}, nil
+	}
+
+	bookings, err := h.service.GetOverdueRentals(ctx)
+	if err != nil {
+		return api.GetAdminOverdueRentals500JSONResponse{AdminInternalErrorJSONResponse: api.AdminInternalErrorJSONResponse(apiError(err))}, nil
+	}
+
+	result := make([]api.AdminEquipmentRental, 0, len(bookings))
+	for _, booking := range bookings {
+		result = append(result, toAPIRental(&booking))
+	}
+	return api.GetAdminOverdueRentals200JSONResponse(result), nil
+}
+
+func (h *Handler) GetAdminRentalConflicts(ctx context.Context, request api.GetAdminRentalConflictsRequestObject) (api.GetAdminRentalConflictsResponseObject, error) {
+	if !isAdmin(ctx) {
+		return api.GetAdminRentalConflicts403JSONResponse{AdminForbiddenJSONResponse: api.AdminForbiddenJSONResponse{Error: "forbidden", Message: "Недостаточно прав"}}, nil
+	}
+
+	conflicts, err := h.service.GetRentalConflicts(ctx)
+	if err != nil {
+		return api.GetAdminRentalConflicts500JSONResponse{AdminInternalErrorJSONResponse: api.AdminInternalErrorJSONResponse(apiError(err))}, nil
+	}
+
+	result := make([]api.AdminRentalConflict, 0, len(conflicts))
+	for _, conflict := range conflicts {
+		result = append(result, api.AdminRentalConflict{IssuedBookingId: conflict.IssuedBookingID, BlockedBookingId: conflict.BlockedBookingID, EquipmentUnitId: conflict.EquipmentUnitID, IsOverdue: conflict.IsOverdue, BlockedStartsAt: conflict.BlockedStartsAt})
+	}
+	return api.GetAdminRentalConflicts200JSONResponse(result), nil
+}
+
 func (h *Handler) GetAdminEquipmentBookingById(ctx context.Context, request api.GetAdminEquipmentBookingByIdRequestObject) (api.GetAdminEquipmentBookingByIdResponseObject, error) {
 	if !isAdmin(ctx) {
 		return api.GetAdminEquipmentBookingById403JSONResponse{AdminForbiddenJSONResponse: api.AdminForbiddenJSONResponse{Error: "forbidden", Message: "Недостаточно прав"}}, nil

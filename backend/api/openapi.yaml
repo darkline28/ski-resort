@@ -966,6 +966,7 @@ paths:
       tags:
         - rental
       summary: Получить доступность оборудования на выбранный период
+      description: Количество экземпляров, которые можно забронировать на указанный период. Пока выданная аренда не просрочена, экземпляр можно забронировать с момента её планового окончания. После просрочки экземпляр исключается из доступных до возврата.
       operationId: getEquipmentAvailability
       parameters:
         - name: starts_at
@@ -1019,6 +1020,7 @@ paths:
       tags:
         - rental
       summary: Создать бронирование оборудования или комплектов
+      description: Пока выданная аренда не просрочена, будущая бронь допустима с момента её планового окончания. После просрочки новое бронирование этого экземпляра возможно только после возврата. Фактическая выдача следующему клиенту всегда требует возврата.
       operationId: createEquipmentBooking
       security:
         - bearerAuth: []
@@ -1778,6 +1780,56 @@ paths:
                   $ref: '#/components/schemas/AdminEquipmentRental'
         '400': { $ref: '#/components/responses/AdminBadRequest' }
         '401': { $ref: '#/components/responses/AdminUnauthorized' }
+        '403': { $ref: '#/components/responses/AdminForbidden' }
+        '500': { $ref: '#/components/responses/AdminInternalError' }
+
+  /admin/equipment-bookings/overdue:
+    get:
+      tags: [Admin]
+      operationId: GetAdminOverdueRentals
+      summary: Получить просроченные аренды оборудования
+      description: Возвращает аренды в статусе issued, плановый срок которых уже истёк (ends_at < NOW()).
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Список просроченных аренд
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminEquipmentRental'
+        '401':
+          description: Пользователь не авторизован
+          content:
+            text/plain:
+              schema: { type: string }
+        '403': { $ref: '#/components/responses/AdminForbidden' }
+        '500': { $ref: '#/components/responses/AdminInternalError' }
+
+  /admin/equipment-bookings/conflicts:
+    get:
+      tags: [Admin]
+      operationId: GetAdminRentalConflicts
+      summary: Получить конфликты бронирований оборудования
+      description: Возвращает последующие бронирования в статусах pending и confirmed с ещё действующим периодом. Конфликт возникает по одному экземпляру, когда предыдущая аренда в статусе issued просрочена или периоды пересекаются.
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Список конфликтов по экземплярам оборудования
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminRentalConflict'
+        '401':
+          description: Пользователь не авторизован
+          content:
+            text/plain:
+              schema: { type: string }
         '403': { $ref: '#/components/responses/AdminForbidden' }
         '500': { $ref: '#/components/responses/AdminInternalError' }
 
@@ -2807,6 +2859,16 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AdminBookedRentalSet'
+
+    AdminRentalConflict:
+      type: object
+      required: [issued_booking_id, blocked_booking_id, equipment_unit_id, is_overdue, blocked_starts_at]
+      properties:
+        issued_booking_id: { type: integer }
+        blocked_booking_id: { type: integer }
+        equipment_unit_id: { type: integer }
+        is_overdue: { type: boolean }
+        blocked_starts_at: { type: string, format: date-time }
 
     AdminEquipment:
       type: object

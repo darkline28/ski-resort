@@ -379,6 +379,15 @@ type AdminLessonBooking struct {
 // AdminLessonStatus defines model for AdminLessonStatus.
 type AdminLessonStatus string
 
+// AdminRentalConflict defines model for AdminRentalConflict.
+type AdminRentalConflict struct {
+	BlockedBookingId int       `json:"blocked_booking_id"`
+	BlockedStartsAt  time.Time `json:"blocked_starts_at"`
+	EquipmentUnitId  int       `json:"equipment_unit_id"`
+	IsOverdue        bool      `json:"is_overdue"`
+	IssuedBookingId  int       `json:"issued_booking_id"`
+}
+
 // AdminRentalItem defines model for AdminRentalItem.
 type AdminRentalItem struct {
 	BookedSetId     *int   `json:"booked_set_id"`
@@ -596,6 +605,12 @@ type ServerInterface interface {
 	// GetAdminEquipmentBookings Получить бронирования оборудования
 	// (GET /admin/equipment-bookings)
 	GetAdminEquipmentBookings(w http.ResponseWriter, r *http.Request, params GetAdminEquipmentBookingsParams)
+	// GetAdminRentalConflicts Получить конфликты бронирований оборудования
+	// (GET /admin/equipment-bookings/conflicts)
+	GetAdminRentalConflicts(w http.ResponseWriter, r *http.Request)
+	// GetAdminOverdueRentals Получить просроченные аренды оборудования
+	// (GET /admin/equipment-bookings/overdue)
+	GetAdminOverdueRentals(w http.ResponseWriter, r *http.Request)
 	// GetAdminEquipmentBookingById Получить аренду оборудования
 	// (GET /admin/equipment-bookings/{id})
 	GetAdminEquipmentBookingById(w http.ResponseWriter, r *http.Request, id AdminId)
@@ -775,6 +790,34 @@ func (siw *ServerInterfaceWrapper) GetAdminEquipmentBookings(w http.ResponseWrit
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAdminEquipmentBookings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminRentalConflicts operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminRentalConflicts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminRentalConflicts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminOverdueRentals operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminOverdueRentals(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminOverdueRentals(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1743,6 +1786,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/lesson-bookings/{id}", wrapper.GetAdminLessonBookingById)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/admin/lesson-bookings/{id}", wrapper.UpdateAdminLessonBooking)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/equipment-bookings", wrapper.GetAdminEquipmentBookings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/equipment-bookings/overdue", wrapper.GetAdminOverdueRentals)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/equipment-bookings/conflicts", wrapper.GetAdminRentalConflicts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/equipment-bookings/{id}", wrapper.GetAdminEquipmentBookingById)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/admin/equipment-bookings/{id}", wrapper.UpdateAdminEquipmentBooking)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/equipment", wrapper.CreateAdminEquipment)
@@ -2022,6 +2067,126 @@ func (response GetAdminEquipmentBookings403JSONResponse) VisitGetAdminEquipmentB
 type GetAdminEquipmentBookings500JSONResponse struct{ AdminInternalErrorJSONResponse }
 
 func (response GetAdminEquipmentBookings500JSONResponse) VisitGetAdminEquipmentBookingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminRentalConflictsRequestObject struct {
+}
+
+type GetAdminRentalConflictsResponseObject interface {
+	VisitGetAdminRentalConflictsResponse(w http.ResponseWriter) error
+}
+
+type GetAdminRentalConflicts200JSONResponse []AdminRentalConflict
+
+func (response GetAdminRentalConflicts200JSONResponse) VisitGetAdminRentalConflictsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminRentalConflicts401TextResponse string
+
+func (response GetAdminRentalConflicts401TextResponse) VisitGetAdminRentalConflictsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(401)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
+	return err
+}
+
+type GetAdminRentalConflicts403JSONResponse struct{ AdminForbiddenJSONResponse }
+
+func (response GetAdminRentalConflicts403JSONResponse) VisitGetAdminRentalConflictsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminRentalConflicts500JSONResponse struct{ AdminInternalErrorJSONResponse }
+
+func (response GetAdminRentalConflicts500JSONResponse) VisitGetAdminRentalConflictsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminOverdueRentalsRequestObject struct {
+}
+
+type GetAdminOverdueRentalsResponseObject interface {
+	VisitGetAdminOverdueRentalsResponse(w http.ResponseWriter) error
+}
+
+type GetAdminOverdueRentals200JSONResponse []AdminEquipmentRental
+
+func (response GetAdminOverdueRentals200JSONResponse) VisitGetAdminOverdueRentalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminOverdueRentals401TextResponse string
+
+func (response GetAdminOverdueRentals401TextResponse) VisitGetAdminOverdueRentalsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "text/plain")
+	w.WriteHeader(401)
+
+	_, err := w.Write([]byte(fmt.Sprint(response)))
+	return err
+}
+
+type GetAdminOverdueRentals403JSONResponse struct{ AdminForbiddenJSONResponse }
+
+func (response GetAdminOverdueRentals403JSONResponse) VisitGetAdminOverdueRentalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminOverdueRentals500JSONResponse struct{ AdminInternalErrorJSONResponse }
+
+func (response GetAdminOverdueRentals500JSONResponse) VisitGetAdminOverdueRentalsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -5194,6 +5359,12 @@ type StrictServerInterface interface {
 	// GetAdminEquipmentBookings Получить бронирования оборудования
 	// (GET /admin/equipment-bookings)
 	GetAdminEquipmentBookings(ctx context.Context, request GetAdminEquipmentBookingsRequestObject) (GetAdminEquipmentBookingsResponseObject, error)
+	// GetAdminRentalConflicts Получить конфликты бронирований оборудования
+	// (GET /admin/equipment-bookings/conflicts)
+	GetAdminRentalConflicts(ctx context.Context, request GetAdminRentalConflictsRequestObject) (GetAdminRentalConflictsResponseObject, error)
+	// GetAdminOverdueRentals Получить просроченные аренды оборудования
+	// (GET /admin/equipment-bookings/overdue)
+	GetAdminOverdueRentals(ctx context.Context, request GetAdminOverdueRentalsRequestObject) (GetAdminOverdueRentalsResponseObject, error)
 	// GetAdminEquipmentBookingById Получить аренду оборудования
 	// (GET /admin/equipment-bookings/{id})
 	GetAdminEquipmentBookingById(ctx context.Context, request GetAdminEquipmentBookingByIdRequestObject) (GetAdminEquipmentBookingByIdResponseObject, error)
@@ -5399,6 +5570,54 @@ func (sh *strictHandler) GetAdminEquipmentBookings(w http.ResponseWriter, r *htt
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAdminEquipmentBookingsResponseObject); ok {
 		if err := validResponse.VisitGetAdminEquipmentBookingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminRentalConflicts operation middleware
+func (sh *strictHandler) GetAdminRentalConflicts(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminRentalConflictsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminRentalConflicts(ctx, request.(GetAdminRentalConflictsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminRentalConflicts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminRentalConflictsResponseObject); ok {
+		if err := validResponse.VisitGetAdminRentalConflictsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminOverdueRentals operation middleware
+func (sh *strictHandler) GetAdminOverdueRentals(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminOverdueRentalsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminOverdueRentals(ctx, request.(GetAdminOverdueRentalsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminOverdueRentals")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminOverdueRentalsResponseObject); ok {
+		if err := validResponse.VisitGetAdminOverdueRentalsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

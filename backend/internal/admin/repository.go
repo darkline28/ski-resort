@@ -750,10 +750,11 @@ func (r *PostgresRepository) GetEquipmentBookings(ctx context.Context, filter Eq
 		WHERE ($1::text IS NULL OR status = $1)
 		  AND ($2::date IS NULL OR (starts_at AT TIME ZONE 'Europe/Moscow')::date = $2::date)
 		  AND ($3::integer IS NULL OR user_id = $3)
+		  AND (NOT $4::boolean OR (status = 'issued' AND ends_at < NOW()))
 		ORDER BY starts_at DESC, id DESC
 	`
 
-	rows, err := r.pool.Query(ctx, query, filter.Status, filter.Date, filter.UserID)
+	rows, err := r.pool.Query(ctx, query, filter.Status, filter.Date, filter.UserID, filter.OverdueOnly)
 	if err != nil {
 		return nil, fmt.Errorf("get equipment bookings: %w", err)
 	}
@@ -782,10 +783,49 @@ func (r *PostgresRepository) GetEquipmentBookings(ctx context.Context, filter Eq
 		if err != nil {
 			return nil, err
 		}
-		bookings = append(bookings, *booking)
+		if !filter.OverdueOnly || booking.Status == "issued" {
+			bookings = append(bookings, *booking)
+		}
 	}
 
 	return bookings, nil
+}
+
+func (r *PostgresRepository) GetRentalConflicts(ctx context.Context) ([]RentalConflict, error) {
+	query := `
+		SELECT issued.id, blocked.id, issued_item.equipment_unit_id,
+		       issued.ends_at < NOW(), blocked.starts_at
+		FROM equipment_bookings issued
+		JOIN equipment_booking_items issued_item ON issued_item.booking_id = issued.id
+		JOIN equipment_booking_items blocked_item ON blocked_item.equipment_unit_id = issued_item.equipment_unit_id
+		JOIN equipment_bookings blocked ON blocked.id = blocked_item.booking_id
+		WHERE issued.status = 'issued'
+		  AND blocked.status IN ('pending', 'confirmed')
+		  AND blocked.starts_at >= issued.starts_at
+		  AND blocked.ends_at > NOW()
+		  AND (issued.ends_at < NOW() OR blocked.starts_at < issued.ends_at)
+		ORDER BY blocked.starts_at, blocked.id, issued_item.equipment_unit_id, issued.id
+	`
+
+	rows, err := r.pool.Query(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("get rental conflicts: %w", err)
+	}
+	defer rows.Close()
+
+	conflicts := make([]RentalConflict, 0)
+	for rows.Next() {
+		var conflict RentalConflict
+		if err := rows.Scan(&conflict.IssuedBookingID, &conflict.BlockedBookingID, &conflict.EquipmentUnitID, &conflict.IsOverdue, &conflict.BlockedStartsAt); err != nil {
+			return nil, fmt.Errorf("scan rental conflict: %w", err)
+		}
+		conflicts = append(conflicts, conflict)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read rental conflicts: %w", err)
+	}
+
+	return conflicts, nil
 }
 
 func validRentalTransition(current, next string, startsAt, endsAt, now time.Time) bool {
@@ -856,7 +896,7 @@ func (r *PostgresRepository) UpdateEquipmentBookingStatus(ctx context.Context, i
 						WHERE other.equipment_unit_id = own.equipment_unit_id
 						  AND eb.id <> $1
 						  AND (
-							($4 = 'issued' AND eb.status = 'issued')
+							(eb.status = 'issued' AND ($4 = 'issued' OR eb.ends_at < $5))
 							OR (
 								eb.status IN ('pending', 'confirmed', 'issued')
 								AND eb.starts_at < $3
@@ -866,7 +906,7 @@ func (r *PostgresRepository) UpdateEquipmentBookingStatus(ctx context.Context, i
 					)
 				  )
 			)
-		`, id, startsAt, endsAt, status).Scan(&conflict)
+		`, id, startsAt, endsAt, status, now).Scan(&conflict)
 
 		if err != nil {
 			return nil, err
@@ -1035,6 +1075,16 @@ func (r *PostgresRepository) CreateEquipmentUnit(ctx context.Context, params Cre
 }
 
 func (r *PostgresRepository) UpdateEquipmentUnit(ctx context.Context, id int, params UpdateEquipmentUnitParams) (*EquipmentUnit, error) {
+	tx, err := r.pool.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
+	if _, err = tx.Exec(ctx, `SELECT pg_advisory_xact_lock(82416310)`); err != nil {
+		return nil, err
+	}
+
 	query := `
 		UPDATE equipment_units
 		SET inventory_number = COALESCE($2, inventory_number),
@@ -1045,12 +1095,16 @@ func (r *PostgresRepository) UpdateEquipmentUnit(ctx context.Context, id int, pa
 	`
 
 	var unit EquipmentUnit
-	err := r.pool.QueryRow(ctx, query, id, params.InventoryNumber, params.Size, params.Status).Scan(&unit.ID, &unit.EquipmentID, &unit.InventoryNumber, &unit.Size, &unit.Status, &unit.CreatedAt)
+	err = tx.QueryRow(ctx, query, id, params.InventoryNumber, params.Size, params.Status).Scan(&unit.ID, &unit.EquipmentID, &unit.InventoryNumber, &unit.Size, &unit.Status, &unit.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, ErrNotFound
 	}
 	if err != nil {
 		return nil, fmt.Errorf("update equipment unit: %w", dbError(err))
+	}
+
+	if err = tx.Commit(ctx); err != nil {
+		return nil, err
 	}
 
 	return &unit, nil

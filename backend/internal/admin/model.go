@@ -126,9 +126,18 @@ type InstructorBooking struct {
 // Equipment rentals
 
 type EquipmentBookingFilter struct {
-	Status *string
-	Date   *time.Time
-	UserID *int
+	Status      *string
+	Date        *time.Time
+	UserID      *int
+	OverdueOnly bool
+}
+
+type RentalConflict struct {
+	IssuedBookingID  int
+	BlockedBookingID int
+	EquipmentUnitID  int
+	IsOverdue        bool
+	BlockedStartsAt  time.Time
 }
 
 type RentalItem struct {

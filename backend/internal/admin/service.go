@@ -45,6 +45,7 @@ type AdminRepository interface {
 
 	// Equipment bookings
 	GetEquipmentBookings(ctx context.Context, filter EquipmentBookingFilter) ([]AdminEquipmentRental, error)
+	GetRentalConflicts(ctx context.Context) ([]RentalConflict, error)
 	GetEquipmentBookingByID(ctx context.Context, id int) (*AdminEquipmentRental, error)
 	UpdateEquipmentBookingStatus(ctx context.Context, id int, status string) (*AdminEquipmentRental, error)
 
@@ -347,6 +348,14 @@ func (s *Service) GetEquipmentBookings(ctx context.Context, filter EquipmentBook
 	}
 
 	return s.repo.GetEquipmentBookings(ctx, filter)
+}
+
+func (s *Service) GetOverdueRentals(ctx context.Context) ([]AdminEquipmentRental, error) {
+	return s.GetEquipmentBookings(ctx, EquipmentBookingFilter{OverdueOnly: true})
+}
+
+func (s *Service) GetRentalConflicts(ctx context.Context) ([]RentalConflict, error) {
+	return s.repo.GetRentalConflicts(ctx)
 }
 
 func (s *Service) GetEquipmentBookingByID(ctx context.Context, id int) (*AdminEquipmentRental, error) {
