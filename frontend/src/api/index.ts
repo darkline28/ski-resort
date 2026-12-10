@@ -1,6 +1,6 @@
 import { request } from './client';
 import type {
-  AuthResponse, Booking, BookingStatus, BookingType, Equipment, EquipmentCategory, Instructor,
+  AuthResponse, Booking, BookingStatus, BookingType, Equipment, EquipmentCategory, EquipmentSport, Instructor,
   Lesson, LessonBookingPayload, LessonCategory, LoginPayload, RegisterPayload, RentalBookingPayload, Slot, User,
 } from '@/types';
 
@@ -18,13 +18,15 @@ type BackendEquipment = {
   id:number;
   name: string;
   category:string;
+  sport_type: EquipmentSport;
   description?:string;
   price_per_hour: number;
   image_url?: string | null;
   quantity: number;
 };
 
-function equipmentImage(value?: string | null): string | null {
+function catalogImage(value?: string | null): string | null {
+  value = value?.trim();
   if (!value) return null;
   if (/^(https?:\/\/|data:|\/images\/)/i.test(value)) return value;
   if (value.startsWith('images/')) return `/${value}`;
@@ -36,10 +38,11 @@ function mapEquipment(item: BackendEquipment): Equipment {
   return {
     id:item.id,
     category:item.category,
+    sportType: item.sport_type,
     title: item.name,
     pricePerHour: item.price_per_hour,
     stock: item.quantity,
-    imageUrl: equipmentImage(item.image_url),
+    imageUrl: catalogImage(item.image_url),
     active: true,
     description: item.description ?? '',
   };
@@ -63,12 +66,13 @@ function mapInstructor(item: BackendInstructor): Instructor {
     experienceYears: item.experience_years,
     isActive: item.is_active,
     bio: item.description ?? '',
-    photoUrl: equipmentImage(item.image_url),
+    photoUrl: catalogImage(item.image_url),
   };
 }
 
 type BackendService = {
   id: number;
+  image_url?: string | null;
   name: string;
   description?: string | null;
   duration_minutes: number;
@@ -76,7 +80,18 @@ type BackendService = {
   is_active: boolean;
 };
 
+const servicePhotos = new Map([
+  ['обучение горным лыжам с нуля', '/images/lesson-beginners.jpg'],
+  ['индивидуальное занятие на лыжах', '/images/lesson-individual.jpg'],
+  ['обучение карвингу', '/images/lesson-carving.jpg'],
+  ['обучение сноуборду с нуля', '/images/lesson-snowboard.jpg'],
+  ['индивидуальное занятие на сноуборде', '/images/lesson-snowboard-individual.jpg'],
+  ['детское занятие на лыжах', '/images/lesson-kids.jpg'],
+  ['детское занятие на сноуборде', '/images/lesson-snowboard-kids.jpg'],
+]);
+
 function mapService(item: BackendService): Lesson {
+  const name = item.name.toLowerCase().trim().replace(/^демо:\s*/, '').replace(/\s+/g, ' ');
   return {
     id: item.id,
     title: item.name,
@@ -84,8 +99,9 @@ function mapService(item: BackendService): Lesson {
     durationMin: item.duration_minutes,
     price: item.price,
     active: item.is_active,
-    category: 'individual',
-    imageUrl: null,
+    category: name.includes('сноуборд') ? 'snowboard' : /лыж|карвинг/.test(name) ? 'ski' : 'individual',
+    isIndividual: name.includes('индивидуальн'),
+    imageUrl: catalogImage(item.image_url) ?? servicePhotos.get(name) ?? null,
   };
 }
 
@@ -149,7 +165,7 @@ instructors: async () =>
     end: slot.ends_at,
   }));
 },
-  equipmentSet: (id: number) => request<{id:number;name:string;description?:string;sport_type:string;age_group:string;price_per_hour:number;is_active:boolean;items:{category_id:number;category_name:string;quantity:number}[]}>(`/equipment/sets/${id}`),
+  equipmentSet: (id: number) => request<{id:number;name:string;description?:string;sport_type: 'ski' | 'snowboard';age_group: 'adult' | 'child';price_per_hour:number;is_active:boolean;items:{category_id:number;category_name:string;quantity:number}[]}>(`/equipment/sets/${id}`),
   equipmentAvailability: (id: number | undefined, start: string, end: string) =>
     request<{ equipment_id: number; size: string; available_quantity: number }[]>('/equipment/availability', { query: { equipment_id: id, starts_at: start, ends_at: end } }),
 };
