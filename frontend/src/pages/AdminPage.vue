@@ -1,12 +1,14 @@
-
 <script setup lang="ts">
-import { ref, watch } from 'vue';
-import { catalogApi, adminApi } from '@/api';
+import { computed, ref, watch } from 'vue';
+import { catalogApi, adminApi, type RentalConflict } from '@/api';
 import AdminEntities from '@/components/AdminEntities.vue';
 import AdminInstructors from '@/components/AdminInstructors.vue';
+import AdminDashboard from '@/components/AdminDashboard.vue';
+import { lessonActions, rentalActions } from '@/bookingRules';
+import { useCurrentTime } from '@/useCurrentTime';
 import type { Lesson, Equipment, Booking, BookingStatus, BookingType } from '@/types';
 
-type Tab = 'bookings' | 'lessons' | 'equipment' | 'manage' | 'instructors';
+type Tab = 'bookings' | 'lessons' | 'equipment' | 'manage' | 'instructors' | 'dashboard';
 
 const tab = ref<Tab>('lessons');
 
@@ -17,6 +19,7 @@ const error = ref('');
 const loading = ref(false);
 
 const tabs: { id: Tab; title: string }[] = [
+  { id: 'dashboard', title: 'Статистика' },
   { id: 'bookings', title: 'Бронирования' },
   { id: 'lessons', title: 'Услуги' },
   { id: 'equipment', title: 'Оборудование' },
@@ -27,11 +30,25 @@ const tabs: { id: Tab; title: string }[] = [
 const bookings = ref<Booking[]>([]);
 const bookingType = ref<BookingType>('lesson');
 const updating = ref(false);
+const now = useCurrentTime();
+const rentalView = ref<'all' | 'overdue'>('all');
+const overdueIds = ref(new Set<number>());
+const conflicts = ref<RentalConflict[]>([]);
+const isOverdue = (booking: Booking) => booking.type === 'rental' && overdueIds.value.has(booking.id);
+const visibleBookings = computed(() => bookings.value.filter(booking =>
+  booking.type !== 'rental' || rentalView.value === 'all' || isOverdue(booking)
+));
+function conflictingRentals(booking: Booking) {
+  return booking.type === 'rental'
+    ? conflicts.value.filter(conflict => conflict.issued_booking_id === booking.id)
+    : [];
+}
+ function dateTime(value: string) {
+  return new Date(value).toLocaleString('ru-RU', {timeZone:'Europe/Moscow'});
+}
 function transitions(b: Booking): BookingStatus[] {
-  if (b.type === 'lesson') return b.status === 'confirmed' ? (Date.parse(b.start)>Date.now() ? ['cancelled'] : ['completed','no_show']) : [];
-  if (b.status === 'pending') return ['confirmed','cancelled'];
-  if (b.status === 'confirmed') return Date.parse(b.start)>Date.now() ? ['issued','cancelled'] : ['issued'];
-  return b.status === 'issued' ? ['returned'] : [];
+  if (b.type === 'lesson') return b.status === 'confirmed' ? lessonActions(b.start, b.end, now.value) : [];
+  return rentalActions(b.status, b.start, b.end, now.value);
 }
 const labels: Record<BookingStatus,string> = {pending:'Ожидает',confirmed:'Подтверждено',cancelled:'Отменено',completed:'Завершено',no_show:'Неявка',issued:'Выдано',returned:'Возвращено'};
 async function update(b: Booking, status: BookingStatus) {
@@ -46,13 +63,27 @@ function formatPrice(value: number): string {
   return Number(value).toLocaleString('ru-RU');
 }
 
+let loadVersion = 0;
 async function load() {
+  const version = ++loadVersion;
   error.value = '';
 
   loading.value = true;
 
   try {
-    if (tab.value === 'bookings') bookings.value = await adminApi.bookings(bookingType.value);
+    if (tab.value === 'bookings') {
+      const type = bookingType.value;
+      const [result, overdue, rentalConflicts] = await Promise.all([
+        adminApi.bookings(type),
+        type === 'rental' ? adminApi.overdueRentals() : [],
+        type === 'rental' ? adminApi.rentalConflicts() : [],
+      ]);
+      if (version === loadVersion) {
+        bookings.value = result;
+        overdueIds.value = new Set(overdue.map(booking => booking.id));
+        conflicts.value = rentalConflicts;
+      }
+    }
     if (tab.value === 'lessons') {
       lessons.value = await adminApi.services();
     }
@@ -61,9 +92,9 @@ async function load() {
       equipment.value = await catalogApi.equipment();
     }
   } catch {
-    error.value = 'Не удалось загрузить';
+    if (version === loadVersion) error.value = 'Не удалось загрузить';
   } finally {
-    loading.value = false;
+    if (version === loadVersion) loading.value = false;
   }
 }
 
@@ -73,6 +104,7 @@ watch([tab,bookingType], load, { immediate: true });
 <template>
   <div class="container section section--top">
     <h1 class="h1">Администрирование</h1>
+    <RouterLink class="btn btn--outline btn--sm" to="/profile">Настройки профиля</RouterLink>
 
     <p class="lead">
       Просмотр данных курорта и управление системой.
@@ -92,15 +124,26 @@ watch([tab,bookingType], load, { immediate: true });
     </div>
 
     <div class="card panel">
-      <AdminEntities v-if="tab === 'manage'" />
+      <AdminDashboard v-if="tab === 'dashboard'" />
+      <AdminEntities v-else-if="tab === 'manage'" />
       <AdminInstructors v-else-if="tab === 'instructors'" />
       <template v-else-if="tab === 'bookings'">
         <label>Тип записи <select v-model="bookingType" class="field"><option value="lesson">Занятия</option><option value="rental">Аренда</option></select></label>
+        <label v-if="bookingType === 'rental'">Показать<select v-model="rentalView" class="field"><option value="all">Все аренды</option><option value="overdue">Просроченные</option></select></label>
         <p v-if="loading">Загрузка...</p>
         <p v-else-if="error" class="state-error">{{error}} <button class="btn btn--outline" @click="load">Повторить</button></p>
-        <p v-else-if="!bookings.length">Записей нет.</p>
-        <div v-for="b in (!loading && !error ? bookings : [])" :key="b.id" class="booking-line">
-          <div><b>{{b.title}}</b><p>{{b.clientName}} · {{new Date(b.start).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})}} · {{labels[b.status]}} · {{b.total}} ₽</p></div>
+        <p v-else-if="!visibleBookings.length">Записей нет.</p>
+        <div v-for="b in (!loading && !error ? visibleBookings : [])" :key="b.id" class="booking-line">
+          <div>
+            <b>{{b.title}}</b>
+            <p>{{b.clientName}} · {{dateTime(b.start)}} — {{dateTime(b.end)}} (МСК) · {{labels[b.status]}} · {{b.total}} ₽</p>
+            <p v-if="b.issuedAt">Фактическая выдача {{dateTime(b.issuedAt)}}</p>
+            <p v-if="b.returnedAt">Фактический возврат {{dateTime(b.returnedAt)}}</p>
+            <p v-if="b.type === 'rental' && isOverdue(b)" class="state-error">Возврат просрочен</p>
+            <p v-for="conflict in conflictingRentals(b)" :key="conflict.blocked_booking_id + '-' + conflict.equipment_unit_id" class="state-error">
+              Конфликт с бронью №{{ conflict.blocked_booking_id }} · экземпляр №{{ conflict.equipment_unit_id }} · {{ dateTime(conflict.blocked_starts_at) }} (МСК)
+            </p>
+          </div>
           <div><button v-for="s in transitions(b)" :key="s" class="btn btn--outline btn--sm" :disabled="updating" @click="update(b,s)">{{labels[s]}}</button></div>
         </div>
       </template>

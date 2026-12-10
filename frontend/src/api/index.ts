@@ -8,6 +8,10 @@ export const authApi = {
   login: (p: LoginPayload) => request<AuthResponse>('/auth/login', { method: 'POST', body: p }),
   register: (p: RegisterPayload) => request<AuthResponse>('/auth/register', { method: 'POST', body: p }),
   me: () => request<User>('/auth/me'),
+  updateProfile: (body: Partial<Pick<User, 'name' | 'email' | 'phone'>>) =>
+    request<User>('/auth/me', { method: 'PATCH', body }),
+  changePassword: (body: { current_password: string; new_password: string }) =>
+    request<void>('/auth/password', { method: 'PUT', body }),
 };
 
 type BackendEquipment = {
@@ -145,7 +149,7 @@ instructors: async () =>
     end: slot.ends_at,
   }));
 },
-  equipmentSet: (id: number) => request<{id:number;name:string;description?:string;price_per_hour:number;is_active:boolean;items:{category_id:number;category_name:string;quantity:number}[]}>(`/equipment/sets/${id}`),
+  equipmentSet: (id: number) => request<{id:number;name:string;description?:string;sport_type:string;age_group:string;price_per_hour:number;is_active:boolean;items:{category_id:number;category_name:string;quantity:number}[]}>(`/equipment/sets/${id}`),
   equipmentAvailability: (id: number | undefined, start: string, end: string) =>
     request<{ equipment_id: number; size: string; available_quantity: number }[]>('/equipment/availability', { query: { equipment_id: id, starts_at: start, ends_at: end } }),
 };
@@ -165,6 +169,8 @@ type BackendLessonBooking = {
 };
 
 type BackendRentalBooking = {
+  issued_at?: string | null;
+  returned_at?: string | null;
   id: number;
   user_id: number;
   created_at: string;
@@ -172,7 +178,7 @@ type BackendRentalBooking = {
   ends_at: string;
   status: 'pending' | 'confirmed' | 'issued' | 'returned' | 'cancelled';
   total_price: number;
-  items: { name: string; size: string; booked_set_id: number | null }[];
+  items: { equipment_unit_id: number; name: string; size: string; booked_set_id: number | null }[];
   sets: { name: string }[];
 };
 
@@ -208,6 +214,9 @@ function mapRentalBooking(b: BackendRentalBooking): AccountBooking {
     type: 'rental',
     bookingType: 'rental',
     title: names.join(', ') || 'Аренда оборудования',
+    issuedAt: b.issued_at,
+    returnedAt: b.returned_at,
+    equipmentUnitIds: (b.items ?? []).map(item => item.equipment_unit_id),
     start: b.starts_at,
     end: b.ends_at,
     status: b.status,
@@ -218,6 +227,17 @@ function mapRentalBooking(b: BackendRentalBooking): AccountBooking {
 }
 
 export const bookingApi = {
+  timeline: async (view: 'upcoming' | 'active' | 'history', limit: number, offset: number): Promise<AccountBooking[]> => {
+    const rows = await request<{
+      id: number; kind: 'lesson' | 'equipment'; title: string; status: BookingStatus;
+      starts_at: string; ends_at: string; issued_at?: string; returned_at?: string; total_price: number;
+    }[]>('/bookings/my/timeline', { query: { view, limit, offset } });
+    return rows.map(row => {
+      const type = row.kind === 'equipment' ? 'rental' : 'lesson';
+      return { id: row.id, type, bookingType: type, title: row.title, status: row.status,
+        start: row.starts_at, end: row.ends_at, issuedAt: row.issued_at, returnedAt: row.returned_at, total: row.total_price };
+    });
+  },
   createSet: (id: number, quantity: number, sizes: {category_id:number;size:string}[], start: string, end: string) =>
     request<unknown>('/equipment-bookings', {method:'POST', body:{starts_at:start,ends_at:end,sets:[{equipment_set_id:id,quantity,sizes}]}}),
   createLesson: (p: LessonBookingPayload) =>
@@ -307,7 +327,18 @@ export const instructorApi = {
     mapInstructorBooking(await request<BackendInstructorBooking>(`/instructors/me/bookings/${id}/status`, { method: 'PATCH', body: { status } })),
 };
 
+export interface RentalConflict {
+  issued_booking_id: number;
+  blocked_booking_id: number;
+  equipment_unit_id: number;
+  is_overdue: boolean;
+  blocked_starts_at: string;
+}
+
 export const adminApi = {
+  overdueRentals: () => request<{ id: number }[]>('/admin/equipment-bookings/overdue'),
+  rentalConflicts: () => request<RentalConflict[]>('/admin/equipment-bookings/conflicts'),
+  detail: (kind: 'services' | 'instructors', id: number) => request<Record<string, unknown>>(`/admin/${kind}/${id}`),
   clients: () => request<{id:number;name:string;email:string;phone:string}[]>('/admin/clients'),
   instructors: async () => (await request<BackendInstructor[]>('/admin/instructors')).map(mapInstructor),
   services: async () => (await request<BackendService[]>('/admin/services')).map(mapService),

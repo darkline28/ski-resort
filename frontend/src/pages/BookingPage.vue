@@ -1,6 +1,7 @@
 
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import RentalFields from '@/components/RentalFields.vue';
 import { useRoute, useRouter } from 'vue-router';
 import { catalogApi, bookingApi } from '@/api';
 import { ApiError } from '@/api/client';
@@ -401,74 +402,23 @@ async function submit() {
           </p>
         </template>
 
-        <template v-else>
-          <template v-if="isSet && availabilityChecked">
-            <label v-for="entry in setItems" :key="entry.category_id">
-              {{ entry.category_name }} — размер
-              <select v-model="setSizes[entry.category_id]" class="field" required>
-                <option value="">Выберите размер</option>
-                <option v-for="o in (setOptions[entry.category_id] || [])" :key="o.size" :value="o.size">{{ o.size }} (комплектов: {{ o.available_quantity }})</option>
-              </select>
-              <span v-if="!setOptions[entry.category_id]?.length" class="state-error">Нет в наличии</span>
-            </label>
-          </template>
-          <label v-if="!isSet && rentalSizes.length">
-            Размер
-            <select
-              v-model="size"
-              class="field"
-              required
-            >
-              <option
-                v-for="option in rentalSizes"
-                :key="option.size"
-                :value="option.size"
-              >
-                {{ option.size }} (доступно: {{ option.available_quantity }})
-              </option>
-            </select>
-          </label>
-
-          <label>
-            Количество
-            <input
-              v-model.number="quantity"
-              class="field"
-              type="number"
-              min="1"
-              :max="selectedAvailable || undefined"
-              step="1"
-              required
-            />
-          </label>
-
-          <p class="muted">Время указывается по Москве (МСК).</p>
-          <label>
-            Начало аренды
-            <input
-              v-model="rentalStart"
-              class="field"
-              type="datetime-local"
-              required
-            />
-          </label>
-
-          <label>
-            Конец аренды
-            <input
-              v-model="rentalEnd"
-              class="field"
-              type="datetime-local"
-              :min="rentalStart || undefined"
-              required
-            />
-          </label>
-
-          <p v-if="availabilityLoading" class="muted">Проверяем наличие...</p>
-          <p v-else-if="!isSet && rentalDatesValid && availabilityChecked && !rentalSizes.length" class="muted">На выбранный период оборудование недоступно.</p>
-          <button v-if="rentalDatesValid && !availabilityLoading" type="button" class="btn btn--outline btn--sm" @click="checkAvailability">Обновить наличие</button>
-          <p v-if="rentalStart && rentalEnd && !rentalDatesValid" class="state-error">Выберите будущий период длительностью целое число часов.</p>
-        </template>
+        <RentalFields
+          v-else
+          v-model:set-sizes="setSizes"
+          v-model:size="size"
+          v-model:quantity="quantity"
+          v-model:rental-start="rentalStart"
+          v-model:rental-end="rentalEnd"
+          :is-set="isSet"
+          :set-items="setItems"
+          :set-options="setOptions"
+          :rental-sizes="rentalSizes"
+          :selected-available="selectedAvailable"
+          :availability-checked="availabilityChecked"
+          :availability-loading="availabilityLoading"
+          :rental-dates-valid="rentalDatesValid"
+          @refresh="checkAvailability"
+        />
 
         <p v-if="error" class="state-error">
           {{ error }}

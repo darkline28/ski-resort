@@ -75,10 +75,12 @@ export async function request<T>(path: string, opts: RequestOptions = {}): Promi
   if (status >= 200 && status < 300) return data as T;
 
   const err = (data ?? {}) as { message?: string; errors?: Record<string, string> };
+  const plainText = res.headers.get('content-type')?.startsWith('text/plain') &&
+    typeof data === 'string' && data.trim().length <= 180 && !/[<>\r\n]/.test(data.trim()) ? data.trim() : '';
   if (status === 401 && path !== '/auth/login' && path !== '/auth/register' && onUnauthorized) {
   onUnauthorized();
 }
-  throw new ApiError(status, err.message || defaultMessage(status), err.errors);
+  throw new ApiError(status, err.message || plainText || defaultMessage(status), err.errors);
 }
 
 function defaultMessage(status: number): string {
@@ -87,7 +89,7 @@ function defaultMessage(status: number): string {
     case 401: return 'Нужно войти в аккаунт.';
     case 403: return 'Недостаточно прав для этого действия.';
     case 404: return 'Данные не найдены.';
-    case 409: return 'Выбранный интервал или оборудование уже заняты. Обновите доступность и выберите другой вариант.';
+    case 409: return 'Данные изменились или действие недоступно. Обновите страницу и проверьте состояние записи.';
     case 422: return 'Проверь правильность заполнения полей.';
     default: return 'Не удалось загрузить данные. Попробуй ещё раз.';
   }

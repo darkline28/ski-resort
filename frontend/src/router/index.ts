@@ -9,11 +9,17 @@ const router=createRouter({history:createWebHistory(),routes:[
 {path:'/login',component:()=>import('@/pages/AuthPage.vue'),props:{mode:'login'}},
 {path:'/register',component:()=>import('@/pages/AuthPage.vue'),props:{mode:'register'}},
 {path:'/booking',component:()=>import('@/pages/BookingPage.vue')},
+{path:'/profile',component:()=>import('@/pages/ProfilePage.vue'),meta:{requiresAuth:true}},
 {path:'/account',component:()=>import('@/pages/AccountPage.vue'),meta:{role:'client'}},
 {path:'/instructor',component:()=>import('@/pages/InstructorPage.vue'),meta:{role:'instructor'}},
 {path:'/admin',component:()=>import('@/pages/AdminPage.vue'),meta:{role:'admin'}},
 {path:'/:pathMatch(.*)*',component:()=>import('@/pages/NotFoundPage.vue')}
 ]});
-let initialized=false;
-router.beforeEach(async(to)=>{if(!initialized){initialized=true;await restoreSession()}const role=to.meta.role;if(role&&!auth.user)return {path:'/login',query:{next:to.fullPath}};if(role&&auth.user?.role!==role)return '/';});
+let session: Promise<void> | undefined;
+router.beforeEach(async to => {
+  await (session ??= restoreSession());
+  const role = to.meta.role;
+  if ((role || to.meta.requiresAuth) && !auth.user) return { path:'/login', query:{ next:to.fullPath } };
+  if (role && auth.user?.role !== role) return '/';
+});
 export default router;

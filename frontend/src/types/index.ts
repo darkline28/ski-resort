@@ -84,6 +84,9 @@ export interface Booking {
   end: string;
   total?: number;
   createdAt?: string;
+  issuedAt?: string | null;
+  returnedAt?: string | null;
+  equipmentUnitIds?: number[];
 }
 
 export interface AuthResponse { access_token: string; token_type: 'Bearer'; user: User }

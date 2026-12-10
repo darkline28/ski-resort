@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
+import { ref, watch, computed } from 'vue';
 import { bookingApi } from '@/api';
 import { ApiError } from '@/api/client';
 import { auth } from '@/stores/auth';
 import { canCancelBooking } from '@/bookingRules';
+import { useCurrentTime } from '@/useCurrentTime';
 import type { Booking } from '@/types';
 
 type AccountBooking = Booking & {
@@ -16,7 +17,19 @@ const actionError = ref('');
 const loading = ref(true);
 const cancellingId = ref<string | null>(null);
 
-const hasBookings = computed(() => bookings.value.length > 0);
+const view = ref<'upcoming' | 'active' | 'history' | 'waiting'>('upcoming');
+const offset = ref(0);
+const legacyList = ref(false);
+const pageSize = 20;
+const currentTime = useCurrentTime();
+const visibleBookings = computed(() => {
+  if (view.value !== 'waiting') return bookings.value;
+  const now = currentTime.value;
+  return bookings.value.filter(booking => booking.type === 'rental' &&
+    ['confirmed', 'pending'].includes(booking.status) &&
+    Date.parse(booking.start) <= now && Date.parse(booking.end) > now);
+});
+const hasBookings = computed(() => visibleBookings.value.length > 0);
 
 function statusLabel(status: string): string {
   const labels: Record<string, string> = {
@@ -60,29 +73,47 @@ function bookingKey(booking: AccountBooking): string {
 }
 
 function canCancel(booking: AccountBooking): boolean {
-  return canCancelBooking(booking.bookingType,booking.status,booking.start);
+  return canCancelBooking(booking.bookingType,booking.status,booking.start,currentTime.value);
 }
 
+let loadVersion = 0;
 async function load() {
+  const version = ++loadVersion;
+  const selectedView = view.value;
   loading.value = true;
   error.value = '';
 
   try {
+    if (selectedView !== 'waiting' && !legacyList.value) {
+      try {
+        const result = await bookingApi.timeline(selectedView, pageSize, offset.value);
+        if (version === loadVersion) bookings.value = result;
+        return;
+      } catch (e) {
+        if (!(e instanceof ApiError) || ![404, 405].includes(e.status)) throw e;
+        if (version !== loadVersion) return;
+        legacyList.value = true;
+      }
+    }
     const result = await bookingApi.my();
-    error.value = result.errors.join('. ');
-    bookings.value = result.bookings.map((booking) => ({
-      ...booking,
-      bookingType:
-        booking.bookingType === 'rental' ||
-        booking.type === 'rental'
-          ? 'rental'
-          : 'lesson',
-    }));
-  } catch {
-    error.value = 'Не удалось загрузить';
+    if (version !== loadVersion) return;
+    error.value = (selectedView === 'waiting' ? result.errors.filter(message => message.includes('аренду')) : result.errors).join('. ');
+    const now = Date.now();
+    bookings.value = selectedView === 'waiting' ? result.bookings : result.bookings.filter(booking => {
+      const planned = ['confirmed', 'pending'].includes(booking.status);
+      const start = Date.parse(booking.start);
+      const end = Date.parse(booking.end);
+      if (selectedView === 'upcoming') return planned && start > now;
+      if (selectedView === 'active') return booking.status === 'issued' ||
+        (booking.type === 'lesson' && booking.status === 'confirmed' && start <= now && end > now);
+      return ['cancelled', 'returned', 'completed', 'no_show'].includes(booking.status) || (planned && end <= now);
+    });
+  } catch (e) {
+    if (version !== loadVersion) return;
+    error.value = e instanceof Error ? e.message : 'Не удалось загрузить бронирования.';
     bookings.value = [];
   } finally {
-    loading.value = false;
+    if (version === loadVersion) loading.value = false;
   }
 }
 
@@ -106,12 +137,18 @@ async function cancel(booking: AccountBooking) {
   }
 }
 
-onMounted(load);
+function selectView(next: typeof view.value) {
+  offset.value = 0;
+  view.value = next;
+}
+
+watch([view, offset], load, { immediate: true });
 </script>
 
 <template>
   <div class="container section section--top">
     <h1 class="h1">Личный кабинет</h1>
+    <RouterLink class="btn btn--outline btn--sm" to="/profile">Настройки профиля</RouterLink>
 
     <p class="lead">
       Здравствуйте, {{ auth.user?.name }}! Здесь ваши бронирования.
@@ -119,6 +156,12 @@ onMounted(load);
 
     <div class="card panel">
       <h2 class="h3">Мои записи</h2>
+      <div class="filters" aria-label="Список бронирований">
+        <button type="button" class="filter-pill" :aria-pressed="view === 'upcoming'" @click="selectView('upcoming')">Предстоящие</button>
+        <button type="button" class="filter-pill" :aria-pressed="view === 'active'" @click="selectView('active')">Активные</button>
+        <button type="button" class="filter-pill" :aria-pressed="view === 'waiting'" @click="selectView('waiting')">Ожидают выдачи</button>
+        <button type="button" class="filter-pill" :aria-pressed="view === 'history'" @click="selectView('history')">История</button>
+      </div>
 
       <p v-if="loading">Загрузка...</p>
       <p v-if="actionError" class="state-error">{{ actionError }}</p>
@@ -143,7 +186,7 @@ onMounted(load);
         <p v-if="error" class="state-error">{{ error }} <button type="button" class="btn btn--outline btn--sm" @click="load">Повторить</button></p>
 
         <div
-          v-for="booking in bookings"
+          v-for="booking in visibleBookings"
           :key="bookingKey(booking)"
           class="booking-line"
         >
@@ -161,6 +204,8 @@ onMounted(load);
               · {{ statusLabel(booking.status) }}
               · {{ formatPrice(booking.total) }}
             </p>
+            <p v-if="booking.issuedAt">Выдача {{ formatDate(booking.issuedAt) }} (МСК)</p>
+            <p v-if="booking.returnedAt">Возврат {{ formatDate(booking.returnedAt) }} (МСК)</p>
           </div>
 
           <button
@@ -178,6 +223,10 @@ onMounted(load);
           </button>
         </div>
       </template>
+      <div v-if="!legacyList && view !== 'waiting' && (offset > 0 || (!error && bookings.length === pageSize))" class="filters">
+        <button type="button" class="btn btn--outline btn--sm" :disabled="loading || offset === 0" @click="offset -= pageSize">Назад</button>
+        <button type="button" class="btn btn--outline btn--sm" :disabled="loading || !!error || bookings.length < pageSize" @click="offset += pageSize">Дальше</button>
+      </div>
     </div>
   </div>
 </template>
