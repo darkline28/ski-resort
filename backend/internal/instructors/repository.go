@@ -304,7 +304,10 @@ func (r *PostgresRepository) UpdateInstructorBookingStatus(ctx context.Context, 
 		  AND b.user_id = u.id
 		  AND b.service_id = s.id
 		  AND b.status = 'confirmed'
-		  AND b.starts_at <= NOW()
+		  AND (
+			  ($3 = 'completed' AND b.ends_at <= NOW())
+			  OR ($3 = 'no_show' AND b.starts_at <= NOW())
+		  )
 		RETURNING b.id, u.name, s.name, b.starts_at, b.ends_at, b.status
 	`
 

@@ -576,7 +576,8 @@ func (r *PostgresRepository) UpdateLessonBookingStatus(ctx context.Context, id i
 		  AND status = 'confirmed'
 		  AND (
 			  ($2 = 'cancelled' AND starts_at > NOW())
-			  OR ($2 IN ('completed', 'no_show') AND starts_at <= NOW())
+			  OR ($2 = 'completed' AND ends_at <= NOW())
+			  OR ($2 = 'no_show' AND starts_at <= NOW())
 		  )
 		RETURNING id
 	`
@@ -612,8 +613,10 @@ func (r *PostgresRepository) UpdateOwnLessonBookingStatus(ctx context.Context, u
 		  AND i.id = lb.instructor_id
 		  AND i.user_id = $1
 		  AND lb.status = 'confirmed'
-		  AND lb.starts_at <= NOW()
-		  AND $3 IN ('completed', 'no_show')
+		  AND (
+			  ($3 = 'completed' AND lb.ends_at <= NOW())
+			  OR ($3 = 'no_show' AND lb.starts_at <= NOW())
+		  )
 		RETURNING lb.id
 	`
 
