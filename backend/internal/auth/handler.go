@@ -124,3 +124,57 @@ func (h *Handler) GetUser(ctx context.Context, request api.GetUserRequestObject)
 
 	return response, nil
 }
+
+func (h *Handler) UpdateProfile(ctx context.Context, request api.UpdateProfileRequestObject) (api.UpdateProfileResponseObject, error) {
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return api.UpdateProfile401JSONResponse{Error: "unauthorized", Message: "Пользователь не авторизован"}, nil
+	}
+	if request.Body == nil {
+		return api.UpdateProfile400JSONResponse{Error: "invalid_json", Message: "Неверный запрос"}, nil
+	}
+
+	user, err := h.service.UpdateProfile(ctx, userID, request.Body.Name, request.Body.Email, request.Body.Phone)
+	switch {
+	case errors.Is(err, ErrInvalidInput):
+		return api.UpdateProfile400JSONResponse{Error: "invalid_input", Message: "Некорректные данные профиля"}, nil
+	case errors.Is(err, ErrUserNotFound):
+		return api.UpdateProfile401JSONResponse{Error: "unauthorized", Message: "Пользователь не авторизован"}, nil
+	case errors.Is(err, ErrEmailAlreadyExists):
+		return api.UpdateProfile409JSONResponse{Error: "email_already_exists", Message: "Данный email уже используется"}, nil
+	case err != nil:
+		slog.ErrorContext(ctx, "update profile failed", "error", err, "user_id", userID)
+		return api.UpdateProfile500JSONResponse{Error: "internal_error", Message: "Внутренняя ошибка сервера"}, nil
+	}
+
+	return api.UpdateProfile200JSONResponse{Id: user.ID, Name: user.Name, Email: types.Email(user.Email), Phone: user.Phone, Role: api.UpdateProfile200JSONResponseBodyRole(user.Role)}, nil
+}
+
+func (h *Handler) ChangePassword(ctx context.Context, request api.ChangePasswordRequestObject) (api.ChangePasswordResponseObject, error) {
+	userID, ok := middleware.UserIDFromContext(ctx)
+	if !ok {
+		return api.ChangePassword401JSONResponse{Error: "unauthorized", Message: "Пользователь не авторизован"}, nil
+	}
+	if request.Body == nil {
+		return api.ChangePassword400JSONResponse{Error: "invalid_json", Message: "Неверный запрос"}, nil
+	}
+
+	err := h.service.ChangePassword(ctx, userID, request.Body.CurrentPassword, request.Body.NewPassword)
+	switch {
+	case errors.Is(err, ErrInvalidInput):
+		return api.ChangePassword400JSONResponse{Error: "invalid_input", Message: "Некорректные данные для смены пароля"}, nil
+	case errors.Is(err, ErrUserNotFound):
+		return api.ChangePassword401JSONResponse{Error: "unauthorized", Message: "Пользователь не авторизован"}, nil
+	case errors.Is(err, ErrInvalidCurrentPassword):
+		return api.ChangePassword400JSONResponse{Error: "invalid_current_password", Message: "Неверный текущий пароль"}, nil
+	case errors.Is(err, ErrSamePassword):
+		return api.ChangePassword400JSONResponse{Error: "same_password", Message: "Новый пароль должен отличаться от текущего"}, nil
+	case errors.Is(err, ErrPasswordChanged):
+		return api.ChangePassword409JSONResponse{Error: "password_changed", Message: "Пароль уже изменился в другом запросе"}, nil
+	case err != nil:
+		slog.ErrorContext(ctx, "change password failed", "error", err, "user_id", userID)
+		return api.ChangePassword500JSONResponse{Error: "internal_error", Message: "Внутренняя ошибка сервера"}, nil
+	}
+
+	return api.ChangePassword204Response{}, nil
+}

@@ -185,7 +185,7 @@ paths:
           description: Данные авторизованного пользователя успешно получены
           content:
             application/json:
-              schema:
+              schema: &currentUserProfile
                 type: object
                 required:
                   - id
@@ -221,7 +221,107 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  
+    patch:
+      tags: [auth]
+      operationId: UpdateProfile
+      summary: Обновить профиль текущего пользователя
+      description: Передайте одно или несколько полей профиля. Переданные значения заменяют текущие.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateProfileRequest'
+      responses:
+        '200':
+          description: Обновлённый профиль
+          content:
+            application/json:
+              schema: *currentUserProfile
+        '400':
+          description: Некорректный JSON или данные профиля
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/plain:
+              schema: { type: string }
+        '401':
+          description: Пользователь не авторизован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/plain:
+              schema: { type: string }
+        '409':
+          description: Email уже используется
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /auth/password:
+    put:
+      tags: [auth]
+      operationId: ChangePassword
+      summary: Сменить пароль текущего пользователя
+      description: После смены пароля ранее выданные JWT действуют до истечения их срока.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string, format: password }
+                new_password:
+                  type: string
+                  format: password
+                  description: От 8 до 72 байт. Пароль не может состоять только из пробельных символов или совпадать с текущим.
+      responses:
+        '204':
+          description: Пароль изменён
+        '400':
+          description: Некорректный запрос, неверный текущий пароль или недопустимый новый пароль
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/plain:
+              schema: { type: string }
+        '401':
+          description: Пользователь не авторизован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+            text/plain:
+              schema: { type: string }
+        '409':
+          description: Пароль уже изменился в другом запросе
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Внутренняя ошибка сервера
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /equipment:
     get:
       tags:
@@ -2124,6 +2224,17 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    UpdateProfileRequest:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 2, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 255, x-go-type: string }
+        phone:
+          type: string
+          pattern: '^\+7[0-9]{10}$'
+
     Error:
       type: object
       required:
