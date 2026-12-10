@@ -5,6 +5,52 @@ info:
   version: 1.0.0
 
 paths:
+  /bookings/my/timeline:
+    get:
+      tags: [bookings]
+      operationId: GetMyBookingTimeline
+      summary: Получить сводку собственных бронирований
+      description: upcoming включает будущие активные брони, active включает текущие подтверждённые занятия и выданные аренды, history включает финальные и истёкшие необработанные брони. Идущая по плану аренда до выдачи не входит ни в один фильтр.
+      security: [{bearerAuth: []}]
+      parameters:
+        - name: view
+          in: query
+          schema: {type: string, enum: [upcoming, active, history], default: upcoming}
+        - name: limit
+          in: query
+          schema: {type: integer, minimum: 1, maximum: 100, default: 20}
+        - name: offset
+          in: query
+          schema: {type: integer, minimum: 0, default: 0}
+      responses:
+        '200':
+          description: Страница бронирований
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/BookingSummary'}
+        '400':
+          description: Некорректные параметры
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '401':
+          description: Требуется авторизация
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '403':
+          description: Требуется роль client
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '500':
+          description: Внутренняя ошибка
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+
   /admin/equipment/units/{id}/history:
     parameters:
       - $ref: '#/components/parameters/AdminId'
@@ -2388,6 +2434,20 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    BookingSummary:
+      type: object
+      required: [id, kind, title, status, starts_at, ends_at, total_price]
+      properties:
+        id: {type: integer}
+        kind: {type: string, enum: [lesson, equipment]}
+        title: {type: string}
+        status: {type: string}
+        starts_at: {type: string, format: date-time}
+        ends_at: {type: string, format: date-time}
+        issued_at: {type: string, format: date-time}
+        returned_at: {type: string, format: date-time}
+        total_price: {type: integer}
+
     EquipmentUnitEvent:
       type: object
       required: [id, equipment_unit_id, action, occurred_at]

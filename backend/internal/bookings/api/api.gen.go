@@ -17,6 +17,24 @@ import (
 	"github.com/oapi-codegen/runtime"
 )
 
+// Defines values for BookingSummaryKind.
+const (
+	Equipment BookingSummaryKind = "equipment"
+	Lesson    BookingSummaryKind = "lesson"
+)
+
+// Valid indicates whether the value is a known member of the BookingSummaryKind enum.
+func (e BookingSummaryKind) Valid() bool {
+	switch e {
+	case Equipment:
+		return true
+	case Lesson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LessonBookingStatus.
 const (
 	LessonBookingStatusCancelled LessonBookingStatus = "cancelled"
@@ -65,6 +83,27 @@ func (e LessonBookingDetailStatus) Valid() bool {
 	}
 }
 
+// Defines values for GetMyBookingTimelineParamsView.
+const (
+	Active   GetMyBookingTimelineParamsView = "active"
+	History  GetMyBookingTimelineParamsView = "history"
+	Upcoming GetMyBookingTimelineParamsView = "upcoming"
+)
+
+// Valid indicates whether the value is a known member of the GetMyBookingTimelineParamsView enum.
+func (e GetMyBookingTimelineParamsView) Valid() bool {
+	switch e {
+	case Active:
+		return true
+	case History:
+		return true
+	case Upcoming:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetMyLessonBookingsParamsStatus.
 const (
 	GetMyLessonBookingsParamsStatusCancelled GetMyLessonBookingsParamsStatus = "cancelled"
@@ -88,6 +127,22 @@ func (e GetMyLessonBookingsParamsStatus) Valid() bool {
 		return false
 	}
 }
+
+// BookingSummary defines model for BookingSummary.
+type BookingSummary struct {
+	EndsAt     time.Time          `json:"ends_at"`
+	Id         int                `json:"id"`
+	IssuedAt   *time.Time         `json:"issued_at,omitempty"`
+	Kind       BookingSummaryKind `json:"kind"`
+	ReturnedAt *time.Time         `json:"returned_at,omitempty"`
+	StartsAt   time.Time          `json:"starts_at"`
+	Status     string             `json:"status"`
+	Title      string             `json:"title"`
+	TotalPrice int                `json:"total_price"`
+}
+
+// BookingSummaryKind defines model for BookingSummary.Kind.
+type BookingSummaryKind string
 
 // Error defines model for Error.
 type Error struct {
@@ -129,6 +184,19 @@ type LessonBookingDetail struct {
 // LessonBookingDetailStatus defines model for LessonBookingDetail.Status.
 type LessonBookingDetailStatus string
 
+// AdminId defines model for AdminId.
+type AdminId = int
+
+// GetMyBookingTimelineParams defines parameters for GetMyBookingTimeline.
+type GetMyBookingTimelineParams struct {
+	View   *GetMyBookingTimelineParamsView `form:"view,omitempty" json:"view,omitempty"`
+	Limit  *int                            `form:"limit,omitempty" json:"limit,omitempty"`
+	Offset *int                            `form:"offset,omitempty" json:"offset,omitempty"`
+}
+
+// GetMyBookingTimelineParamsView defines parameters for GetMyBookingTimeline.
+type GetMyBookingTimelineParamsView string
+
 // CreateLessonBookingJSONBody defines parameters for CreateLessonBooking.
 type CreateLessonBookingJSONBody struct {
 	InstructorId int       `json:"instructor_id"`
@@ -149,6 +217,9 @@ type CreateLessonBookingJSONRequestBody CreateLessonBookingJSONBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetMyBookingTimeline Получить сводку собственных бронирований
+	// (GET /bookings/my/timeline)
+	GetMyBookingTimeline(w http.ResponseWriter, r *http.Request, params GetMyBookingTimelineParams)
 	// CreateLessonBooking Создать бронирование занятия
 	// (POST /lesson-bookings)
 	CreateLessonBooking(w http.ResponseWriter, r *http.Request)
@@ -171,6 +242,65 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetMyBookingTimeline operation middleware
+func (siw *ServerInterfaceWrapper) GetMyBookingTimeline(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetMyBookingTimelineParams
+
+	// ------------- Optional query parameter "view" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "view", r.URL.Query(), &params.View, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "view"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "view", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyBookingTimeline(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // CreateLessonBooking operation middleware
 func (siw *ServerInterfaceWrapper) CreateLessonBooking(w http.ResponseWriter, r *http.Request) {
@@ -391,12 +521,91 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/bookings/my/timeline", wrapper.GetMyBookingTimeline)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/lesson-bookings", wrapper.CreateLessonBooking)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lesson-bookings/my", wrapper.GetMyLessonBookings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lesson-bookings/{id}", wrapper.GetLessonBookingById)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/lesson-bookings/{id}/cancel", wrapper.CancelLessonBooking)
 
 	return m
+}
+
+type GetMyBookingTimelineRequestObject struct {
+	Params GetMyBookingTimelineParams
+}
+
+type GetMyBookingTimelineResponseObject interface {
+	VisitGetMyBookingTimelineResponse(w http.ResponseWriter) error
+}
+
+type GetMyBookingTimeline200JSONResponse []BookingSummary
+
+func (response GetMyBookingTimeline200JSONResponse) VisitGetMyBookingTimelineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyBookingTimeline400JSONResponse Error
+
+func (response GetMyBookingTimeline400JSONResponse) VisitGetMyBookingTimelineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyBookingTimeline401JSONResponse Error
+
+func (response GetMyBookingTimeline401JSONResponse) VisitGetMyBookingTimelineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyBookingTimeline403JSONResponse Error
+
+func (response GetMyBookingTimeline403JSONResponse) VisitGetMyBookingTimelineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMyBookingTimeline500JSONResponse Error
+
+func (response GetMyBookingTimeline500JSONResponse) VisitGetMyBookingTimelineResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type CreateLessonBookingRequestObject struct {
@@ -797,6 +1006,9 @@ func (response CancelLessonBooking500JSONResponse) VisitCancelLessonBookingRespo
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetMyBookingTimeline Получить сводку собственных бронирований
+	// (GET /bookings/my/timeline)
+	GetMyBookingTimeline(ctx context.Context, request GetMyBookingTimelineRequestObject) (GetMyBookingTimelineResponseObject, error)
 	// CreateLessonBooking Создать бронирование занятия
 	// (POST /lesson-bookings)
 	CreateLessonBooking(ctx context.Context, request CreateLessonBookingRequestObject) (CreateLessonBookingResponseObject, error)
@@ -848,6 +1060,32 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetMyBookingTimeline operation middleware
+func (sh *strictHandler) GetMyBookingTimeline(w http.ResponseWriter, r *http.Request, params GetMyBookingTimelineParams) {
+	var request GetMyBookingTimelineRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetMyBookingTimeline(ctx, request.(GetMyBookingTimelineRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetMyBookingTimeline")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetMyBookingTimelineResponseObject); ok {
+		if err := validResponse.VisitGetMyBookingTimelineResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // CreateLessonBooking operation middleware

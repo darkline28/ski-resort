@@ -11,6 +11,7 @@ import (
 )
 
 type BookingRepository interface {
+	GetMyBookingTimeline(ctx context.Context, userID int, view string, limit, offset int) ([]BookingSummary, error)
 	CreateLessonBooking(ctx context.Context, booking CreateLessonBookingParams) (LessonBooking, error)
 	IsInstructorAvailable(ctx context.Context, instructorID int, startsAt, endsAt time.Time) (bool, error)
 	InstructorProvidesService(ctx context.Context, instructorID, serviceID int) (bool, error)
