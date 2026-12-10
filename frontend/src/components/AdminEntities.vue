@@ -120,6 +120,30 @@ async function submit(){
     await load();success.value='Изменения сохранены';
   }catch(e){error.value=e instanceof Error?e.message:'Не удалось сохранить';}finally{busy.value=false;}
 }
+const canSendToMaintenance = computed(() =>
+  resource.value === 'equipment/units' && id.value !== null && baseline.value.status === 'available'
+);
+
+async function sendToMaintenance() {
+  const unitId = id.value;
+  if (unitId === null || !canSendToMaintenance.value || busy.value || detailLoading.value) return;
+  if (!confirm('Отправить выбранный экземпляр на техобслуживание?')) return;
+
+  busy.value = true;
+  error.value = '';
+  success.value = '';
+  try {
+    await adminApi.save('equipment/units', { status: 'maintenance' }, unitId);
+    baseline.value.status = 'maintenance';
+    values.value.status = 'maintenance';
+    success.value = 'Экземпляр отправлен на техобслуживание.';
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : 'Не удалось отправить экземпляр на техобслуживание.';
+  } finally {
+    busy.value = false;
+  }
+}
+
 async function remove(){
   if(busy.value||!id.value||!confirm('Удалить или деактивировать выбранную запись?'))return;
   busy.value=true;error.value='';success.value='';
@@ -147,7 +171,15 @@ async function remove(){
       </div>
       <button type="button" class="btn btn--outline btn--sm" @click="components.push({ category_id: 0, quantity: 1 })">Добавить позицию</button>
     </fieldset>
-    <p v-if="error" class="state-error">{{error}}</p><p v-if="success">{{success}}</p>
+    <p v-if="error" class="state-error" role="alert">{{error}}</p>
+    <p v-if="success" role="status">{{success}}</p>
+    <button
+      v-if="canSendToMaintenance"
+      type="button"
+      class="btn btn--outline"
+      :disabled="busy || detailLoading"
+      @click="sendToMaintenance"
+    >Отправить на техобслуживание</button>
     <button class="btn btn--primary" :disabled="busy || detailLoading">Сохранить</button>
     <button v-if="id && resource!=='equipment/units'" type="button" class="btn btn--outline" :disabled="busy" @click="remove">Удалить / деактивировать</button>
     <button type="button" class="btn btn--outline" :disabled="busy" @click="load">Обновить список</button>
