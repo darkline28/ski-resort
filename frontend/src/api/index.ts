@@ -24,7 +24,8 @@ type BackendEquipment = {
   quantity: number;
 };
 
-function equipmentImage(value?: string | null): string | null {
+function catalogImage(value?: string | null): string | null {
+  value = value?.trim();
   if (!value) return null;
   if (/^(https?:\/\/|data:|\/images\/)/i.test(value)) return value;
   if (value.startsWith('images/')) return `/${value}`;
@@ -39,7 +40,7 @@ function mapEquipment(item: BackendEquipment): Equipment {
     title: item.name,
     pricePerHour: item.price_per_hour,
     stock: item.quantity,
-    imageUrl: equipmentImage(item.image_url),
+    imageUrl: catalogImage(item.image_url),
     active: true,
     description: item.description ?? '',
   };
@@ -63,12 +64,13 @@ function mapInstructor(item: BackendInstructor): Instructor {
     experienceYears: item.experience_years,
     isActive: item.is_active,
     bio: item.description ?? '',
-    photoUrl: equipmentImage(item.image_url),
+    photoUrl: catalogImage(item.image_url),
   };
 }
 
 type BackendService = {
   id: number;
+  image_url?: string | null;
   name: string;
   description?: string | null;
   duration_minutes: number;
@@ -76,7 +78,18 @@ type BackendService = {
   is_active: boolean;
 };
 
+const servicePhotos = new Map([
+  ['обучение горным лыжам с нуля', '/images/lesson-beginners.jpg'],
+  ['индивидуальное занятие на лыжах', '/images/lesson-individual.jpg'],
+  ['обучение карвингу', '/images/lesson-carving.jpg'],
+  ['обучение сноуборду с нуля', '/images/lesson-snowboard.jpg'],
+  ['индивидуальное занятие на сноуборде', '/images/lesson-snowboard-individual.jpg'],
+  ['детское занятие на лыжах', '/images/lesson-kids.jpg'],
+  ['детское занятие на сноуборде', '/images/lesson-snowboard-kids.jpg'],
+]);
+
 function mapService(item: BackendService): Lesson {
+  const name = item.name.toLowerCase().trim().replace(/^демо:\s*/, '').replace(/\s+/g, ' ');
   return {
     id: item.id,
     title: item.name,
@@ -85,7 +98,7 @@ function mapService(item: BackendService): Lesson {
     price: item.price,
     active: item.is_active,
     category: 'individual',
-    imageUrl: null,
+    imageUrl: catalogImage(item.image_url) ?? servicePhotos.get(name) ?? null,
   };
 }
 
