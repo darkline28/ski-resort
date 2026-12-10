@@ -821,10 +821,9 @@ func (r *PostgresRepository) GetEquipmentBookings(ctx context.Context, filter Eq
 	return bookings, nil
 }
 
-func (r *PostgresRepository) GetRentalConflicts(ctx context.Context) ([]RentalConflict, error) {
-	query := `
-		SELECT issued.id, blocked.id, issued_item.equipment_unit_id,
-		       issued.ends_at < NOW(), blocked.starts_at
+const rentalConflictsSQL = `
+		SELECT issued.id AS issued_booking_id, blocked.id AS blocked_booking_id, issued_item.equipment_unit_id,
+		       issued.ends_at < NOW() AS is_overdue, blocked.starts_at AS blocked_starts_at
 		FROM equipment_bookings issued
 		JOIN equipment_booking_items issued_item ON issued_item.booking_id = issued.id
 		JOIN equipment_booking_items blocked_item ON blocked_item.equipment_unit_id = issued_item.equipment_unit_id
@@ -834,8 +833,10 @@ func (r *PostgresRepository) GetRentalConflicts(ctx context.Context) ([]RentalCo
 		  AND blocked.starts_at >= issued.starts_at
 		  AND blocked.ends_at > NOW()
 		  AND (issued.ends_at < NOW() OR blocked.starts_at < issued.ends_at)
-		ORDER BY blocked.starts_at, blocked.id, issued_item.equipment_unit_id, issued.id
 	`
+
+func (r *PostgresRepository) GetRentalConflicts(ctx context.Context) ([]RentalConflict, error) {
+	query := rentalConflictsSQL + ` ORDER BY blocked_starts_at, blocked_booking_id, equipment_unit_id, issued_booking_id`
 
 	rows, err := r.pool.Query(ctx, query)
 	if err != nil {

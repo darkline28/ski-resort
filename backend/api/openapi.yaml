@@ -5,6 +5,22 @@ info:
   version: 1.0.0
 
 paths:
+  /admin/dashboard:
+    get:
+      tags: [Admin]
+      operationId: GetAdminDashboard
+      summary: Получить текущую статистику курорта
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Показатели в одном снимке базы
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AdminDashboard'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '403': {$ref: '#/components/responses/AdminForbidden'}
+        '500': {$ref: '#/components/responses/AdminInternalError'}
+
   /bookings/my/timeline:
     get:
       tags: [bookings]
@@ -2434,6 +2450,22 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    AdminDashboard:
+      type: object
+      required: [clients, active_instructors, upcoming_lessons, current_lessons, active_rentals, overdue_rentals, conflicting_bookings, total_units, available_units, issued_units, maintenance_units]
+      properties:
+        clients: {type: integer, description: Зарегистрированные клиенты}
+        active_instructors: {type: integer, description: Инструкторы с is_active}
+        upcoming_lessons: {type: integer, description: Будущие занятия в статусе confirmed}
+        current_lessons: {type: integer, description: Идущие занятия в статусе confirmed}
+        active_rentals: {type: integer, description: Аренды в статусе issued}
+        overdue_rentals: {type: integer, description: Выданные аренды с истёкшим ends_at}
+        conflicting_bookings: {type: integer, description: Уникальные блокируемые бронирования из отчёта конфликтов}
+        total_units: {type: integer, description: Все экземпляры}
+        available_units: {type: integer, description: Рабочие экземпляры без текущей брони и выдачи}
+        issued_units: {type: integer, description: Уникальные экземпляры в выданных арендах}
+        maintenance_units: {type: integer, description: Экземпляры в статусе maintenance}
+
     BookingSummary:
       type: object
       required: [id, kind, title, status, starts_at, ends_at, total_price]

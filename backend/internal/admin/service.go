@@ -10,6 +10,7 @@ import (
 var ErrInvalidInput = errors.New("invalid input")
 
 type AdminRepository interface {
+	GetDashboard(ctx context.Context) (Dashboard, error)
 	GetEquipmentUnitHistory(ctx context.Context, unitID int) ([]EquipmentUnitEvent, error)
 	ReplaceRentalUnit(ctx context.Context, actorID, bookingID, oldUnitID, newUnitID int, reason string) (*AdminEquipmentRental, error)
 	// Clients

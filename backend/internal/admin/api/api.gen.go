@@ -281,6 +281,42 @@ type AdminCreateServiceRequest struct {
 	Price           int     `json:"price"`
 }
 
+// AdminDashboard defines model for AdminDashboard.
+type AdminDashboard struct {
+	// ActiveInstructors Инструкторы с is_active
+	ActiveInstructors int `json:"active_instructors"`
+
+	// ActiveRentals Аренды в статусе issued
+	ActiveRentals int `json:"active_rentals"`
+
+	// AvailableUnits Рабочие экземпляры без текущей брони и выдачи
+	AvailableUnits int `json:"available_units"`
+
+	// Clients Зарегистрированные клиенты
+	Clients int `json:"clients"`
+
+	// ConflictingBookings Уникальные блокируемые бронирования из отчёта конфликтов
+	ConflictingBookings int `json:"conflicting_bookings"`
+
+	// CurrentLessons Идущие занятия в статусе confirmed
+	CurrentLessons int `json:"current_lessons"`
+
+	// IssuedUnits Уникальные экземпляры в выданных арендах
+	IssuedUnits int `json:"issued_units"`
+
+	// MaintenanceUnits Экземпляры в статусе maintenance
+	MaintenanceUnits int `json:"maintenance_units"`
+
+	// OverdueRentals Выданные аренды с истёкшим ends_at
+	OverdueRentals int `json:"overdue_rentals"`
+
+	// TotalUnits Все экземпляры
+	TotalUnits int `json:"total_units"`
+
+	// UpcomingLessons Будущие занятия в статусе confirmed
+	UpcomingLessons int `json:"upcoming_lessons"`
+}
+
 // AdminEquipment defines model for AdminEquipment.
 type AdminEquipment struct {
 	CategoryId   int     `json:"category_id"`
@@ -623,6 +659,9 @@ type ServerInterface interface {
 	// GetAdminClients Получить всех клиентов для назначения инструктором
 	// (GET /admin/clients)
 	GetAdminClients(w http.ResponseWriter, r *http.Request)
+	// GetAdminDashboard Получить текущую статистику курорта
+	// (GET /admin/dashboard)
+	GetAdminDashboard(w http.ResponseWriter, r *http.Request)
 	// CreateAdminEquipment Создать модель оборудования
 	// (POST /admin/equipment)
 	CreateAdminEquipment(w http.ResponseWriter, r *http.Request)
@@ -747,6 +786,20 @@ func (siw *ServerInterfaceWrapper) GetAdminClients(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAdminClients(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminDashboard operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminDashboard(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminDashboard(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1846,6 +1899,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/dashboard", wrapper.GetAdminDashboard)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/equipment/units/{id}/history", wrapper.GetEquipmentUnitHistory)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/equipment-bookings/{id}/replace-unit", wrapper.ReplaceRentalUnit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/clients", wrapper.GetAdminClients)
@@ -1953,6 +2007,69 @@ func (response GetAdminClients403JSONResponse) VisitGetAdminClientsResponse(w ht
 type GetAdminClients500JSONResponse struct{ AdminInternalErrorJSONResponse }
 
 func (response GetAdminClients500JSONResponse) VisitGetAdminClientsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminDashboardRequestObject struct {
+}
+
+type GetAdminDashboardResponseObject interface {
+	VisitGetAdminDashboardResponse(w http.ResponseWriter) error
+}
+
+type GetAdminDashboard200JSONResponse AdminDashboard
+
+func (response GetAdminDashboard200JSONResponse) VisitGetAdminDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminDashboard401JSONResponse struct{ AdminUnauthorizedJSONResponse }
+
+func (response GetAdminDashboard401JSONResponse) VisitGetAdminDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminDashboard403JSONResponse struct{ AdminForbiddenJSONResponse }
+
+func (response GetAdminDashboard403JSONResponse) VisitGetAdminDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminDashboard500JSONResponse struct{ AdminInternalErrorJSONResponse }
+
+func (response GetAdminDashboard500JSONResponse) VisitGetAdminDashboardResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -5636,6 +5753,9 @@ type StrictServerInterface interface {
 	// GetAdminClients Получить всех клиентов для назначения инструктором
 	// (GET /admin/clients)
 	GetAdminClients(ctx context.Context, request GetAdminClientsRequestObject) (GetAdminClientsResponseObject, error)
+	// GetAdminDashboard Получить текущую статистику курорта
+	// (GET /admin/dashboard)
+	GetAdminDashboard(ctx context.Context, request GetAdminDashboardRequestObject) (GetAdminDashboardResponseObject, error)
 	// CreateAdminEquipment Создать модель оборудования
 	// (POST /admin/equipment)
 	CreateAdminEquipment(ctx context.Context, request CreateAdminEquipmentRequestObject) (CreateAdminEquipmentResponseObject, error)
@@ -5802,6 +5922,30 @@ func (sh *strictHandler) GetAdminClients(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAdminClientsResponseObject); ok {
 		if err := validResponse.VisitGetAdminClientsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminDashboard operation middleware
+func (sh *strictHandler) GetAdminDashboard(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminDashboardRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminDashboard(ctx, request.(GetAdminDashboardRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminDashboard")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminDashboardResponseObject); ok {
+		if err := validResponse.VisitGetAdminDashboardResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
