@@ -5,6 +5,28 @@ info:
   version: 1.0.0
 
 paths:
+  /admin/equipment/units/{id}/history:
+    parameters:
+      - $ref: '#/components/parameters/AdminId'
+    get:
+      tags: [Admin]
+      operationId: GetEquipmentUnitHistory
+      summary: Получить историю экземпляра снаряжения
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: События от новых к старым
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/EquipmentUnitEvent'}
+        '400': {$ref: '#/components/responses/AdminBadRequest'}
+        '401': {$ref: '#/components/responses/AdminUnauthorized'}
+        '403': {$ref: '#/components/responses/AdminForbidden'}
+        '404': {$ref: '#/components/responses/AdminNotFound'}
+        '500': {$ref: '#/components/responses/AdminInternalError'}
+
   /admin/equipment-bookings/{id}/replace-unit:
     parameters:
       - $ref: '#/components/parameters/AdminId'
@@ -2366,6 +2388,20 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    EquipmentUnitEvent:
+      type: object
+      required: [id, equipment_unit_id, action, occurred_at]
+      properties:
+        id: {type: integer, format: int64}
+        equipment_unit_id: {type: integer}
+        action: {type: string}
+        occurred_at: {type: string, format: date-time}
+        previous_status: {type: string}
+        new_status: {type: string}
+        booking_id: {type: integer}
+        reason: {type: string}
+        actor_user_id: {type: integer}
+
     InstructorTimeOff:
       type: object
       required: [id, starts_at, ends_at]
@@ -3241,6 +3277,7 @@ components:
       properties:
         inventory_number: { type: string, minLength: 1 }
         size: { type: string, minLength: 1 }
+        reason: {type: string, maxLength: 500}
         status:
           $ref: '#/components/schemas/AdminUnitStatus'
 

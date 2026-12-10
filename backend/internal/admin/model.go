@@ -213,6 +213,7 @@ type EquipmentUnit struct {
 }
 
 type CreateEquipmentUnitParams struct {
+	ActorID         int
 	EquipmentID     int
 	InventoryNumber string
 	Size            string
@@ -220,6 +221,8 @@ type CreateEquipmentUnitParams struct {
 }
 
 type UpdateEquipmentUnitParams struct {
+	ActorID         int
+	Reason          *string
 	InventoryNumber *string
 	Size            *string
 	Status          *string

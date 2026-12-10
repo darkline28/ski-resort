@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"unicode/utf8"
 )
 
 var ErrInvalidInput = errors.New("invalid input")
 
 type AdminRepository interface {
+	GetEquipmentUnitHistory(ctx context.Context, unitID int) ([]EquipmentUnitEvent, error)
 	ReplaceRentalUnit(ctx context.Context, actorID, bookingID, oldUnitID, newUnitID int, reason string) (*AdminEquipmentRental, error)
 	// Clients
 	GetClients(ctx context.Context) ([]Client, error)
@@ -48,7 +50,7 @@ type AdminRepository interface {
 	GetEquipmentBookings(ctx context.Context, filter EquipmentBookingFilter) ([]AdminEquipmentRental, error)
 	GetRentalConflicts(ctx context.Context) ([]RentalConflict, error)
 	GetEquipmentBookingByID(ctx context.Context, id int) (*AdminEquipmentRental, error)
-	UpdateEquipmentBookingStatus(ctx context.Context, id int, status string) (*AdminEquipmentRental, error)
+	UpdateEquipmentBookingStatus(ctx context.Context, actorID, id int, status string) (*AdminEquipmentRental, error)
 
 	// Equipment
 	GetEquipmentByID(ctx context.Context, id int) (*Equipment, error)
@@ -367,14 +369,14 @@ func (s *Service) GetEquipmentBookingByID(ctx context.Context, id int) (*AdminEq
 	return s.repo.GetEquipmentBookingByID(ctx, id)
 }
 
-func (s *Service) UpdateEquipmentBookingStatus(ctx context.Context, id int, status string) (*AdminEquipmentRental, error) {
+func (s *Service) UpdateEquipmentBookingStatus(ctx context.Context, actorID, id int, status string) (*AdminEquipmentRental, error) {
 	if id <= 0 {
 		return nil, ErrInvalidInput
 	}
 
 	switch status {
 	case "confirmed", "cancelled", "issued", "returned":
-		return s.repo.UpdateEquipmentBookingStatus(ctx, id, status)
+		return s.repo.UpdateEquipmentBookingStatus(ctx, actorID, id, status)
 	default:
 		return nil, ErrInvalidInput
 	}
@@ -515,6 +517,13 @@ func (s *Service) UpdateEquipmentUnit(ctx context.Context, id int, params Update
 		return nil, ErrInvalidInput
 	}
 
+	if params.Reason != nil {
+		reason := strings.TrimSpace(*params.Reason)
+		if utf8.RuneCountInString(reason) > 500 || strings.ContainsRune(reason, 0) {
+			return nil, ErrInvalidInput
+		}
+		params.Reason = &reason
+	}
 	return s.repo.UpdateEquipmentUnit(ctx, id, params)
 }
 

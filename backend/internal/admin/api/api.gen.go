@@ -455,6 +455,7 @@ type AdminUpdateEquipmentSetRequestSportType string
 // AdminUpdateEquipmentUnitRequest defines model for AdminUpdateEquipmentUnitRequest.
 type AdminUpdateEquipmentUnitRequest struct {
 	InventoryNumber *string          `json:"inventory_number,omitempty"`
+	Reason          *string          `json:"reason,omitempty"`
 	Size            *string          `json:"size,omitempty"`
 	Status          *AdminUnitStatus `json:"status,omitempty"`
 }
@@ -481,6 +482,19 @@ type AdminUpdateServiceRequest struct {
 	IsActive        *bool   `json:"is_active,omitempty"`
 	Name            *string `json:"name,omitempty"`
 	Price           *int    `json:"price,omitempty"`
+}
+
+// EquipmentUnitEvent defines model for EquipmentUnitEvent.
+type EquipmentUnitEvent struct {
+	Action          string    `json:"action"`
+	ActorUserId     *int      `json:"actor_user_id,omitempty"`
+	BookingId       *int      `json:"booking_id,omitempty"`
+	EquipmentUnitId int       `json:"equipment_unit_id"`
+	Id              int64     `json:"id"`
+	NewStatus       *string   `json:"new_status,omitempty"`
+	OccurredAt      time.Time `json:"occurred_at"`
+	PreviousStatus  *string   `json:"previous_status,omitempty"`
+	Reason          *string   `json:"reason,omitempty"`
 }
 
 // Error defines model for Error.
@@ -648,6 +662,9 @@ type ServerInterface interface {
 	// UpdateAdminEquipmentUnit Изменить физический экземпляр
 	// (PATCH /admin/equipment/units/{id})
 	UpdateAdminEquipmentUnit(w http.ResponseWriter, r *http.Request, id AdminId)
+	// GetEquipmentUnitHistory Получить историю экземпляра снаряжения
+	// (GET /admin/equipment/units/{id}/history)
+	GetEquipmentUnitHistory(w http.ResponseWriter, r *http.Request, id AdminId)
 	// DeleteAdminEquipment Удалить модель без связанных записей
 	// (DELETE /admin/equipment/{id})
 	DeleteAdminEquipment(w http.ResponseWriter, r *http.Request, id AdminId)
@@ -1048,6 +1065,32 @@ func (siw *ServerInterfaceWrapper) UpdateAdminEquipmentUnit(w http.ResponseWrite
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateAdminEquipmentUnit(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEquipmentUnitHistory operation middleware
+func (siw *ServerInterfaceWrapper) GetEquipmentUnitHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id AdminId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEquipmentUnitHistory(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1803,6 +1846,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/equipment/units/{id}/history", wrapper.GetEquipmentUnitHistory)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/admin/equipment-bookings/{id}/replace-unit", wrapper.ReplaceRentalUnit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/clients", wrapper.GetAdminClients)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/admin/services", wrapper.GetAdminServices)
@@ -3221,6 +3265,98 @@ func (response UpdateAdminEquipmentUnit422JSONResponse) VisitUpdateAdminEquipmen
 type UpdateAdminEquipmentUnit500JSONResponse struct{ AdminInternalErrorJSONResponse }
 
 func (response UpdateAdminEquipmentUnit500JSONResponse) VisitUpdateAdminEquipmentUnitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEquipmentUnitHistoryRequestObject struct {
+	Id AdminId `json:"id"`
+}
+
+type GetEquipmentUnitHistoryResponseObject interface {
+	VisitGetEquipmentUnitHistoryResponse(w http.ResponseWriter) error
+}
+
+type GetEquipmentUnitHistory200JSONResponse []EquipmentUnitEvent
+
+func (response GetEquipmentUnitHistory200JSONResponse) VisitGetEquipmentUnitHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEquipmentUnitHistory400JSONResponse struct{ AdminBadRequestJSONResponse }
+
+func (response GetEquipmentUnitHistory400JSONResponse) VisitGetEquipmentUnitHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEquipmentUnitHistory401JSONResponse struct{ AdminUnauthorizedJSONResponse }
+
+func (response GetEquipmentUnitHistory401JSONResponse) VisitGetEquipmentUnitHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEquipmentUnitHistory403JSONResponse struct{ AdminForbiddenJSONResponse }
+
+func (response GetEquipmentUnitHistory403JSONResponse) VisitGetEquipmentUnitHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEquipmentUnitHistory404JSONResponse struct{ AdminNotFoundJSONResponse }
+
+func (response GetEquipmentUnitHistory404JSONResponse) VisitGetEquipmentUnitHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetEquipmentUnitHistory500JSONResponse struct{ AdminInternalErrorJSONResponse }
+
+func (response GetEquipmentUnitHistory500JSONResponse) VisitGetEquipmentUnitHistoryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -5539,6 +5675,9 @@ type StrictServerInterface interface {
 	// UpdateAdminEquipmentUnit Изменить физический экземпляр
 	// (PATCH /admin/equipment/units/{id})
 	UpdateAdminEquipmentUnit(ctx context.Context, request UpdateAdminEquipmentUnitRequestObject) (UpdateAdminEquipmentUnitResponseObject, error)
+	// GetEquipmentUnitHistory Получить историю экземпляра снаряжения
+	// (GET /admin/equipment/units/{id}/history)
+	GetEquipmentUnitHistory(ctx context.Context, request GetEquipmentUnitHistoryRequestObject) (GetEquipmentUnitHistoryResponseObject, error)
 	// DeleteAdminEquipment Удалить модель без связанных записей
 	// (DELETE /admin/equipment/{id})
 	DeleteAdminEquipment(ctx context.Context, request DeleteAdminEquipmentRequestObject) (DeleteAdminEquipmentResponseObject, error)
@@ -6040,6 +6179,32 @@ func (sh *strictHandler) UpdateAdminEquipmentUnit(w http.ResponseWriter, r *http
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateAdminEquipmentUnitResponseObject); ok {
 		if err := validResponse.VisitUpdateAdminEquipmentUnitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetEquipmentUnitHistory operation middleware
+func (sh *strictHandler) GetEquipmentUnitHistory(w http.ResponseWriter, r *http.Request, id AdminId) {
+	var request GetEquipmentUnitHistoryRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetEquipmentUnitHistory(ctx, request.(GetEquipmentUnitHistoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetEquipmentUnitHistory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetEquipmentUnitHistoryResponseObject); ok {
+		if err := validResponse.VisitGetEquipmentUnitHistoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

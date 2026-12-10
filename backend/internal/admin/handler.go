@@ -783,7 +783,8 @@ func (h *Handler) UpdateAdminEquipmentBooking(ctx context.Context, request api.U
 		return api.UpdateAdminEquipmentBooking400JSONResponse{AdminBadRequestJSONResponse: api.AdminBadRequestJSONResponse{Error: "invalid_input", Message: "Отсутствует тело запроса"}}, nil
 	}
 
-	booking, err := h.service.UpdateEquipmentBookingStatus(ctx, request.Id, string(request.Body.Status))
+	actorID, _ := middleware.UserIDFromContext(ctx)
+	booking, err := h.service.UpdateEquipmentBookingStatus(ctx, actorID, request.Id, string(request.Body.Status))
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrInvalidInput):
@@ -915,12 +916,9 @@ func (h *Handler) CreateAdminEquipmentUnit(ctx context.Context, request api.Crea
 		return api.CreateAdminEquipmentUnit400JSONResponse{AdminBadRequestJSONResponse: api.AdminBadRequestJSONResponse{Error: "invalid_input", Message: "Отсутствует тело запроса"}}, nil
 	}
 
-	unit, err := h.service.CreateEquipmentUnit(ctx, CreateEquipmentUnitParams{
-		EquipmentID:     request.Body.EquipmentId,
-		InventoryNumber: request.Body.InventoryNumber,
-		Size:            request.Body.Size,
-		Status:          string(request.Body.Status),
-	})
+	actorID, _ := middleware.UserIDFromContext(ctx)
+	params := CreateEquipmentUnitParams{ActorID: actorID, EquipmentID: request.Body.EquipmentId, InventoryNumber: request.Body.InventoryNumber, Size: request.Body.Size, Status: string(request.Body.Status)}
+	unit, err := h.service.CreateEquipmentUnit(ctx, params)
 	if err != nil {
 		switch {
 		case errors.Is(err, ErrInvalidInput):
@@ -944,7 +942,10 @@ func (h *Handler) UpdateAdminEquipmentUnit(ctx context.Context, request api.Upda
 		return api.UpdateAdminEquipmentUnit400JSONResponse{AdminBadRequestJSONResponse: api.AdminBadRequestJSONResponse{Error: "invalid_input", Message: "Отсутствует тело запроса"}}, nil
 	}
 
+	actorID, _ := middleware.UserIDFromContext(ctx)
 	params := UpdateEquipmentUnitParams{
+		ActorID:         actorID,
+		Reason:          request.Body.Reason,
 		InventoryNumber: request.Body.InventoryNumber,
 		Size:            request.Body.Size,
 	}
@@ -1091,4 +1092,24 @@ func (h *Handler) ReplaceRentalUnit(ctx context.Context, request api.ReplaceRent
 		return api.ReplaceRentalUnit500JSONResponse{AdminInternalErrorJSONResponse: api.AdminInternalErrorJSONResponse(apiError(err))}, nil
 	}
 	return api.ReplaceRentalUnit200JSONResponse(toAPIRental(booking)), nil
+}
+
+func (h *Handler) GetEquipmentUnitHistory(ctx context.Context, request api.GetEquipmentUnitHistoryRequestObject) (api.GetEquipmentUnitHistoryResponseObject, error) {
+	if !isAdmin(ctx) {
+		return api.GetEquipmentUnitHistory403JSONResponse{AdminForbiddenJSONResponse: api.AdminForbiddenJSONResponse{Error: "forbidden", Message: "Недостаточно прав"}}, nil
+	}
+	history, err := h.service.GetEquipmentUnitHistory(ctx, request.Id)
+	switch {
+	case errors.Is(err, ErrInvalidInput):
+		return api.GetEquipmentUnitHistory400JSONResponse{AdminBadRequestJSONResponse: api.AdminBadRequestJSONResponse(apiError(err))}, nil
+	case errors.Is(err, ErrNotFound):
+		return api.GetEquipmentUnitHistory404JSONResponse{AdminNotFoundJSONResponse: api.AdminNotFoundJSONResponse(apiError(err))}, nil
+	case err != nil:
+		return api.GetEquipmentUnitHistory500JSONResponse{AdminInternalErrorJSONResponse: api.AdminInternalErrorJSONResponse(apiError(err))}, nil
+	}
+	result := make(api.GetEquipmentUnitHistory200JSONResponse, 0, len(history))
+	for _, event := range history {
+		result = append(result, api.EquipmentUnitEvent{Id: event.ID, EquipmentUnitId: event.EquipmentUnitID, Action: event.Action, OccurredAt: event.OccurredAt, PreviousStatus: event.PreviousStatus, NewStatus: event.NewStatus, BookingId: event.BookingID, Reason: event.Reason, ActorUserId: event.ActorUserID})
+	}
+	return result, nil
 }
