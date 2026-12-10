@@ -20,94 +20,96 @@ INSERT INTO equipment (
     name,
     description,
     price_per_hour,
-    sport_type
+    sport_type,
+    image_url
 )
 SELECT
     c.id,
     v.name,
     v.description,
     v.price,
-    v.sport_type
+    v.sport_type,
+    v.image_url
 FROM (VALUES
 
     -- Горные лыжи
     ('ski', 'Atomic Redster X5',
-     'Горные лыжи для подготовленных трасс', 650, 'ski'),
+     'Горные лыжи для подготовленных трасс', 650, 'ski', '/images/atomic-redster-x5.jpg'),
 
     ('ski', 'Rossignol Experience 76',
-     'Универсальные горные лыжи', 550, 'ski'),
+     'Универсальные горные лыжи', 550, 'ski', '/images/rossignol-experience-76.jpg'),
 
     ('ski', 'Salomon S/Max 8',
-     'Горные лыжи для уверенного катания', 750, 'ski'),
+     'Горные лыжи для уверенного катания', 750, 'ski', '/images/salomon-s-max-8.jpg'),
 
     ('ski', 'Head Shape V4',
-     'Горные лыжи для начинающих', 500, 'ski'),
+     'Горные лыжи для начинающих', 500, 'ski', '/images/head-shape-v4.jpg'),
 
     ('ski', 'Fischer RC4 The Curv',
-     'Спортивные горные лыжи', 900, 'ski'),
+     'Спортивные горные лыжи', 900, 'ski', '/images/fischer-rc4-the-curv.jpg'),
 
     ('ski', 'Atomic Redster J2',
-     'Детские горные лыжи', 400, 'ski'),
+     'Детские горные лыжи', 400, 'ski', '/images/atomic-redster-j2.jpg'),
 
     -- Сноуборды
     ('snowboard', 'Burton Custom',
-     'Универсальный сноуборд', 750, 'snowboard'),
+     'Универсальный сноуборд', 750, 'snowboard', '/images/burton-custom.jpg'),
 
     ('snowboard', 'Salomon Sight',
-     'Сноуборд для начинающих', 550, 'snowboard'),
+     'Сноуборд для начинающих', 550, 'snowboard', '/images/salomon-sight.jpg'),
 
     ('snowboard', 'Nitro Prime',
-     'Сноуборд для подготовленных трасс', 600, 'snowboard'),
+     'Сноуборд для подготовленных трасс', 600, 'snowboard', '/images/nitro-prime.jpg'),
 
     ('snowboard', 'Jones Mountain Twin',
-     'Универсальный сноуборд для опытных райдеров', 900, 'snowboard'),
+     'Универсальный сноуборд для опытных райдеров', 900, 'snowboard', '/images/jones-mountain-twin.jpg'),
 
     ('snowboard', 'Ride Agenda',
-     'Сноуборд для освоения техники катания', 550, 'snowboard'),
+     'Сноуборд для освоения техники катания', 550, 'snowboard', '/images/ride-agenda.jpg'),
 
     ('snowboard', 'Burton Chopper',
-     'Детский сноуборд', 400, 'snowboard'),
+     'Детский сноуборд', 400, 'snowboard', '/images/burton-chopper.jpg'),
 
     -- Горнолыжные ботинки
     ('boots', 'Salomon S/Pro 100',
-     'Горнолыжные ботинки средней жёсткости', 350, 'ski'),
+     'Горнолыжные ботинки средней жёсткости', 350, 'ski', '/images/salomon-s-pro-100.jpg'),
 
     ('boots', 'Atomic Hawx Prime 110',
-     'Горнолыжные ботинки для опытных лыжников', 450, 'ski'),
+     'Горнолыжные ботинки для опытных лыжников', 450, 'ski', '/images/atomic-hawx-prime-110.jpg'),
 
     ('boots', 'Head Edge LYT 80',
-     'Комфортные горнолыжные ботинки', 300, 'ski'),
+     'Комфортные горнолыжные ботинки', 300, 'ski', '/images/head-edge-lyt-80.jpg'),
 
     ('boots', 'Rossignol Comp J4',
-     'Детские горнолыжные ботинки', 250, 'ski'),
+     'Детские горнолыжные ботинки', 250, 'ski', '/images/rossignol-comp-j4.jpg'),
 
     -- Сноубордические ботинки
     ('boots', 'Burton Moto',
-     'Ботинки для начинающих сноубордистов', 300, 'snowboard'),
+     'Ботинки для начинающих сноубордистов', 300, 'snowboard', '/images/burton-moto.jpg'),
 
     ('boots', 'Salomon Dialogue',
-     'Универсальные сноубордические ботинки', 400, 'snowboard'),
+     'Универсальные сноубордические ботинки', 400, 'snowboard', '/images/salomon-dialogue.jpg'),
 
     ('boots', 'Nitro Team',
-     'Сноубордические ботинки для опытных райдеров', 450, 'snowboard'),
+     'Сноубордические ботинки для опытных райдеров', 450, 'snowboard', '/images/nitro-team.jpg'),
 
     ('boots', 'Burton Grom',
-     'Детские сноубордические ботинки', 250, 'snowboard'),
+     'Детские сноубордические ботинки', 250, 'snowboard', '/images/burton-grom.jpg'),
 
     -- Шлемы
     ('helmet', 'Giro Ledge',
-     'Универсальный защитный шлем', 200, 'universal'),
+     'Универсальный защитный шлем', 200, 'universal', '/images/giro-ledge.jpg'),
 
     ('helmet', 'Smith Holt',
-     'Защитный шлем для зимних видов спорта', 200, 'universal'),
+     'Защитный шлем для зимних видов спорта', 200, 'universal', '/images/smith-holt.jpg'),
 
     ('helmet', 'Salomon Brigade',
-     'Защитный шлем с вентиляцией', 250, 'universal'),
+     'Защитный шлем с вентиляцией', 250, 'universal', '/images/salomon-brigade.jpg'),
 
     ('helmet', 'Giro Launch Junior',
-     'Детский защитный шлем', 150, 'universal')
+     'Детский защитный шлем', 150, 'universal', '/images/giro-launch-junior.jpg')
 
-) AS v(code, name, description, price, sport_type)
+) AS v(code, name, description, price, sport_type, image_url)
 JOIN equipment_categories c
     ON c.code = v.code;
 
