@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import { catalogApi, adminApi, type RentalConflict } from '@/api';
 import AdminEntities from '@/components/AdminEntities.vue';
 import AdminInstructors from '@/components/AdminInstructors.vue';
+import ReplaceRentalUnit from '@/components/ReplaceRentalUnit.vue';
 import AdminDashboard from '@/components/AdminDashboard.vue';
 import { lessonActions, rentalActions } from '@/bookingRules';
 import { useCurrentTime } from '@/useCurrentTime';
@@ -30,6 +31,12 @@ const tabs: { id: Tab; title: string }[] = [
 const bookings = ref<Booking[]>([]);
 const bookingType = ref<BookingType>('lesson');
 const updating = ref(false);
+const replacementId = ref<number>();
+async function replacementSaved() {
+  replacementId.value = undefined;
+  await load();
+}
+watch([tab, bookingType], () => { replacementId.value = undefined; });
 const now = useCurrentTime();
 const rentalView = ref<'all' | 'overdue'>('all');
 const overdueIds = ref(new Set<number>());
@@ -144,7 +151,11 @@ watch([tab,bookingType], load, { immediate: true });
               Конфликт с бронью №{{ conflict.blocked_booking_id }} · экземпляр №{{ conflict.equipment_unit_id }} · {{ dateTime(conflict.blocked_starts_at) }} (МСК)
             </p>
           </div>
-          <div><button v-for="s in transitions(b)" :key="s" class="btn btn--outline btn--sm" :disabled="updating" @click="update(b,s)">{{labels[s]}}</button></div>
+          <div v-if="replacementId !== b.id">
+            <button v-if="b.type === 'rental' && ['pending', 'confirmed'].includes(b.status) && Date.parse(b.end) > now && b.equipmentUnitIds?.length"
+              type="button" class="btn btn--outline btn--sm" :disabled="updating || replacementId != null" @click="replacementId = b.id">Заменить экземпляр</button>
+            <button v-for="s in transitions(b)" :key="s" class="btn btn--outline btn--sm" :disabled="updating || replacementId != null" @click="update(b,s)">{{labels[s]}}</button></div>
+          <ReplaceRentalUnit v-else :booking-id="b.id" :unit-ids="b.equipmentUnitIds ?? []" @cancel="replacementId = undefined" @saved="replacementSaved" />
         </div>
       </template>
 
@@ -228,3 +239,4 @@ watch([tab,bookingType], load, { immediate: true });
 
   </div>
 </template>
+
