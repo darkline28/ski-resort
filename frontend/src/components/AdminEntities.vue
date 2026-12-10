@@ -60,7 +60,7 @@ watch([id, resource, instructorId], async ([selectedId, kind, owner], _, onClean
     if (kind === 'services' || kind === 'instructors') data = await adminApi.detail(kind, selectedId);
     if (kind === 'equipment') {
       const item = await catalogApi.equipmentItem(selectedId);
-      data = { name:item.title, description:item.description, image_url:item.imageUrl, price_per_hour:item.pricePerHour,
+      data = { name:item.title, description:item.description, image_url:item.imageUrl, price_per_hour:item.pricePerHour, sport_type:item.sportType,
         category_id:categories.value.find(c=>c.name===item.category || c.code===item.category)?.id };
     }
     if (kind === 'equipment/units') data = (await adminApi.units()).find(row=>row.id === selectedId) ?? {};

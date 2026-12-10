@@ -7,7 +7,7 @@ import { catalogApi, bookingApi } from '@/api';
 import { ApiError } from '@/api/client';
 import { auth } from '@/stores/auth';
 import { validRentalPeriod, validQuantity } from '@/bookingRules';
-import type { Lesson, Equipment, Instructor, Slot } from '@/types';
+import type { Lesson, Equipment, EquipmentSport, Instructor, Slot } from '@/types';
 
 const route = useRoute();
 const router = useRouter();
@@ -35,6 +35,7 @@ const initializing = ref(false);
 
 const isSet = computed(() => route.query.type === 'set');
 const rental = computed(() => route.query.type === 'rental' || isSet.value);
+const setSport = ref<Exclude<EquipmentSport, 'universal'>>();
 const setItems = ref<{category_id:number;category_name:string;quantity:number}[]>([]);
 const setSizes = ref<Record<number,string>>({});
 const setOptions = ref<Record<number,{size:string;available_quantity:number}[]>>({});
@@ -59,7 +60,7 @@ async function checkAvailability() {
   setOptions.value = {};
   availabilityChecked.value = false;
   availabilityLoading.value = false;
-  if (!rental.value || !rentalDatesValid.value || !itemId.value) return;
+  if (!rental.value || !rentalDatesValid.value || !itemId.value || (isSet.value && !setSport.value)) return;
   availabilityLoading.value = true;
   error.value = '';
   try {
@@ -68,9 +69,10 @@ async function checkAvailability() {
     if (isSet.value) {
       const [models, categories] = await Promise.all([catalogApi.equipment(), catalogApi.equipmentCategories()]);
       if (requestId !== availabilityRequest) return;
+      const compatibleModels = models.filter(model => model.sportType === setSport.value || model.sportType === 'universal');
       for (const entry of setItems.value) {
         const category = categories.find(c=>c.id===entry.category_id);
-        const ids = new Set(models.filter(m=>m.category===category?.code || m.category===category?.name).map(m=>m.id));
+        const ids = new Set(compatibleModels.filter(m=>m.category===category?.code || m.category===category?.name).map(m=>m.id));
         const counts = new Map<string,number>();
         for (const row of rows.filter(r=>ids.has(r.equipment_id))) counts.set(row.size,(counts.get(row.size)??0)+row.available_quantity);
         setOptions.value[entry.category_id] = [...counts].filter(([,n])=>n>=entry.quantity).map(([size,n])=>({size,available_quantity:Math.floor(n/entry.quantity)}));
@@ -112,6 +114,8 @@ async function init() {
   availabilityLoading.value = false;
   initializing.value = false;
   item.value = null;
+  setSport.value = undefined;
+  setItems.value = [];
   instructors.value = [];
   slots.value = [];
   instructorId.value = 0;
@@ -136,8 +140,9 @@ async function init() {
     if (isSet.value) {
       const s = await catalogApi.equipmentSet(itemId.value);
       if (requestId !== initRequest) return;
+      setSport.value = s.sport_type;
       setItems.value = s.items;
-      item.value = {id:s.id,title:s.name,description:s.description??'',category:'kit',pricePerHour:s.price_per_hour,stock:0,active:s.is_active};
+      item.value = {id:s.id,title:s.name,description:s.description??'',category:'kit',sportType:s.sport_type,pricePerHour:s.price_per_hour,stock:0,active:s.is_active};
     } else {
       const result = rental.value ? await catalogApi.equipmentItem(itemId.value) : await catalogApi.lesson(itemId.value);
       if (requestId !== initRequest) return;

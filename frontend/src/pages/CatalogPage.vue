@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue';
 import { catalogApi } from '@/api';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import ItemCard from '@/components/ItemCard.vue';
 import type { Equipment, EquipmentCategory, Lesson } from '@/types';
 
@@ -9,6 +9,7 @@ const props = defineProps<{
   kind: 'lessons' | 'equipment' | 'instructors';
 }>();
 const route = useRoute();
+const router = useRouter();
 
 type CatalogItem = Lesson | Equipment | {
   id: number;
@@ -73,11 +74,36 @@ const titles = {
 
 const lessonCategories: CategoryOption[] = [
   { code: 'all', name: 'Все' },
+  { code: 'ski', name: 'Горные лыжи' },
+  { code: 'snowboard', name: 'Сноуборд' },
+  { code: 'individual', name: 'Индивидуальное обучение' },
 ];
 
 const instructorCategories: CategoryOption[] = [
   { code: 'all', name: 'Все' },
 ];
+
+const selectedCategory = computed(() => {
+  if (props.kind !== 'lessons') return category.value;
+  return lessonCategories.find(entry => entry.code === route.query.category)?.code ?? 'all';
+});
+
+const visibleItems = computed(() => {
+  const selected = selectedCategory.value;
+  if (props.kind !== 'lessons' || selected === 'all') return items.value;
+  return items.value.filter(item => {
+    const lesson = item as Lesson;
+    return selected === 'individual' ? lesson.isIndividual : lesson.category === selected;
+  });
+});
+
+function selectCategory(code: string) {
+  if (props.kind !== 'lessons') {
+    category.value = code;
+    return;
+  }
+  void router.push({ query: { ...route.query, category: code === 'all' ? undefined : code } });
+}
 
 const visibleCategories = computed(() => {
   if (props.kind === 'equipment') return equipmentCategories.value;
@@ -128,6 +154,7 @@ function mapSet(set: BackendEquipmentSet): Equipment {
     title: set.name,
     description: set.description ?? '',
     category: 'kit',
+    sportType: set.sport_type,
     pricePerHour: set.price_per_hour,
     stock: 0,
     imageUrl: setPhotos[set.sport_type]?.[set.age_group] ?? null,
@@ -201,8 +228,8 @@ watch(()=>route.query.instructor,load);
         :key="c.code"
         type="button"
         class="filter-pill"
-        :class="{ 'filter-pill--active': category === c.code }"
-        @click="category = c.code"
+        :class="{ 'filter-pill--active': selectedCategory === c.code }"
+        @click="selectCategory(c.code)"
       >
         {{ c.name }}
       </button>
@@ -224,13 +251,13 @@ watch(()=>route.query.instructor,load);
       </button>
     </div>
 
-    <div v-else-if="!items.length" class="card panel">
+    <div v-else-if="!visibleItems.length" class="card panel">
       Пока нет доступных предложений.
     </div>
 
     <div v-else class="grid grid--3">
       <ItemCard
-        v-for="item in items"
+        v-for="item in visibleItems"
         :key="`${category}-${item.id}`"
         :item="item"
         :kind="kind"
