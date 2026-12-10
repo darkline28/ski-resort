@@ -4,10 +4,14 @@ import { lessonActions } from '@/bookingRules';
 import { useCurrentTime } from '@/useCurrentTime';
 import { computed, ref, watch } from 'vue';
 import { instructorApi } from '@/api';
+import { resortApi, type Calendar } from '@/api/resort';
+import InstructorTimeOff from '@/components/InstructorTimeOff.vue';
 import type { Booking } from '@/types';
 const now = useCurrentTime();
 
 const bookings = ref<Booking[]>([]);
+const calendar = ref<Calendar>();
+const actionError = ref('');
 const error = ref('');
 const loading = ref(false);
 const updating = ref(false);
@@ -76,17 +80,15 @@ async function load() {
   bookings.value = [];
 
   try {
-    const result = await instructorApi.bookings(
-      selectedDate.value
-    );
+    const result = await resortApi.calendar(selectedDate.value);
     if (version !== loadVersion) return;
-    bookings.value = result.sort(
-      (a, b) =>
-        new Date(a.start).getTime() -
-        new Date(b.start).getTime()
-    );
-  } catch {
-    if (version === loadVersion) error.value = 'Не удалось загрузить';
+    calendar.value = result;
+    bookings.value = (result.bookings ?? []).map(item => ({
+      id: item.id, type: 'lesson' as const, title: item.service_name, clientName: item.client_name,
+      start: item.starts_at, end: item.ends_at, status: item.status as Booking['status'],
+    })).sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
+  } catch (e) {
+    if (version === loadVersion) error.value = (e as Error).message;
   } finally {
     if (version === loadVersion) loading.value = false;
   }
@@ -100,16 +102,21 @@ async function setStatus(booking: Booking, status: 'completed' | 'no_show') {
   if (updating.value || booking.status !== 'confirmed' || !lessonActions(booking.start, booking.end).includes(status)) return;
   if (!confirm('Изменить статус занятия?')) return;
   updating.value = true;
+  actionError.value = '';
   try {
     await instructorApi.setStatus(booking.id, status);
     await load();
   } catch (e) {
     await load();
-    error.value = e instanceof Error ? e.message : 'Не удалось изменить статус';
+    actionError.value = e instanceof Error ? e.message : 'Не удалось изменить статус';
   } finally { updating.value = false; }
 }
 
-watch(selectedDate, load, { immediate: true });
+watch(selectedDate, () => {
+  calendar.value = undefined;
+  actionError.value = '';
+  void load();
+}, { immediate: true });
 </script>
 
 <template>
@@ -149,6 +156,13 @@ watch(selectedDate, load, { immediate: true });
       </section>
 
       <h3 class="h3" aria-live="polite">{{ selectedDayTitle }} · МСК</h3>
+      <p v-if="actionError" class="state-error" role="alert">{{ actionError }}</p>
+      <div v-if="calendar && !loading && !error" class="form-stack">
+        <p><b>Рабочее время</b> · {{ (calendar.schedules ?? []).map(slot => formatTime(slot.starts_at) + ' — ' + formatTime(slot.ends_at)).join(', ') || 'Нет смен' }}</p>
+        <p><b>Свободное время</b> · {{ (calendar.free ?? []).map(slot => formatTime(slot.starts_at) + ' — ' + formatTime(slot.ends_at)).join(', ') || 'Нет свободного времени' }}</p>
+      </div>
+      <InstructorTimeOff v-if="calendar" v-show="!loading && !error" :date="selectedDate"
+        :schedules="calendar.schedules ?? []" :blocks="calendar.time_off ?? []" @changed="load" />
       <p v-if="loading" class="muted">
         Загружаем занятия...
       </p>

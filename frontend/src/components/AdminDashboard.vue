@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
-import { adminApi } from '@/api';
+import { resortApi } from '@/api/resort';
 
 const metrics = {
   clients: 'Клиенты',
@@ -11,7 +11,7 @@ const metrics = {
   overdue_rentals: 'Просроченные аренды',
   conflicting_bookings: 'Заблокированные брони',
   total_units: 'Всего экземпляров',
-  available_units: 'Доступные, кроме выданных',
+  available_units: 'Доступные сейчас',
   issued_units: 'Выданные экземпляры',
   maintenance_units: 'На техобслуживании',
 };
@@ -25,34 +25,7 @@ async function load() {
   loading.value = true;
   error.value = '';
   try {
-    const [clients, instructors, lessons, rentals, overdue, conflicts, units] = await Promise.all([
-      adminApi.clients(),
-      adminApi.instructors(),
-      adminApi.bookings('lesson'),
-      adminApi.bookings('rental'),
-      adminApi.overdueRentals(),
-      adminApi.rentalConflicts(),
-      adminApi.units(),
-    ]);
-    const now = Date.now();
-    const confirmedLessons = lessons.filter(lesson => lesson.status === 'confirmed');
-    const issuedRentals = rentals.filter(rental => rental.status === 'issued');
-    const issuedUnits = new Set(issuedRentals.flatMap(rental => rental.equipmentUnitIds ?? []));
-    data.value = {
-      clients: clients.length,
-      active_instructors: instructors.filter(instructor => instructor.isActive).length,
-      upcoming_lessons: confirmedLessons.filter(lesson => Date.parse(lesson.start) > now).length,
-      current_lessons: confirmedLessons.filter(lesson =>
-        Date.parse(lesson.start) <= now && now < Date.parse(lesson.end)
-      ).length,
-      active_rentals: issuedRentals.length,
-      overdue_rentals: overdue.length,
-      conflicting_bookings: new Set(conflicts.map(conflict => conflict.blocked_booking_id)).size,
-      total_units: units.length,
-      available_units: units.filter(unit => unit.status === 'available' && !issuedUnits.has(Number(unit.id))).length,
-      issued_units: issuedUnits.size,
-      maintenance_units: units.filter(unit => unit.status === 'maintenance').length,
-    };
+    data.value = await resortApi.dashboard<Dashboard>();
   } catch (e) {
     data.value = null;
     error.value = e instanceof Error ? e.message : 'Не удалось загрузить статистику.';
